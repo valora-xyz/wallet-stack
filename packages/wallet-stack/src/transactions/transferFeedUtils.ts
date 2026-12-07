@@ -98,7 +98,7 @@ export function useTransferFeedDetails(transfer: TokenTransfer, isJumpstart: boo
       } else {
         title = t('feedItemSentTitle', { displayName })
         subtitle = t('feedItemSentInfo', {
-          context: !subtitleContent ? 'noComment' : null,
+          context: !subtitleContent ? 'noComment' : undefined,
           subtitleContent,
         })
       }
@@ -131,7 +131,7 @@ export function useTransferFeedDetails(transfer: TokenTransfer, isJumpstart: boo
       } else if (isCoinbasePaySender) {
         title = t('feedItemDepositTitle')
         subtitle = t('feedItemReceivedInfo', {
-          context: !subtitleContent ? 'noComment' : null,
+          context: !subtitleContent ? 'noComment' : undefined,
           subtitleContent,
         })
       } else if (isJumpstart) {
@@ -140,7 +140,7 @@ export function useTransferFeedDetails(transfer: TokenTransfer, isJumpstart: boo
       } else {
         title = t('feedItemReceivedTitle', { displayName })
         subtitle = t('feedItemReceivedInfo', {
-          context: !subtitleContent ? 'noComment' : null,
+          context: !subtitleContent ? 'noComment' : undefined,
           subtitleContent,
         })
       }
@@ -148,7 +148,7 @@ export function useTransferFeedDetails(transfer: TokenTransfer, isJumpstart: boo
     }
     default: {
       title = t('feedItemGenericTitle', {
-        context: !nameOrNumber ? 'noRecipientDetails' : null,
+        context: !nameOrNumber ? 'noRecipientDetails' : undefined,
         nameOrNumber,
       })
       // Fallback to just using the type
