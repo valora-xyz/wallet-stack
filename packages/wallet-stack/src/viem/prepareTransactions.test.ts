@@ -29,6 +29,7 @@ import {
   Hex,
   InsufficientFundsError,
   InvalidInputRpcError,
+  TransactionRejectedRpcError,
   encodeFunctionData,
   erc20Abi,
 } from 'viem'
@@ -82,6 +83,13 @@ describe('prepareTransactions module', () => {
   const mockInvalidInputRpcError = new EstimateGasExecutionError(
     new InvalidInputRpcError(
       new BaseError('test mock', { details: 'gas required exceeds allowance' })
+    ),
+    {}
+  )
+  // reth reports -32003 "out of gas: gas required exceeds: N" when the fee currency balance only covers N gas
+  const mockOutOfGasRejectedError = new EstimateGasExecutionError(
+    new TransactionRejectedRpcError(
+      new BaseError('test mock', { details: 'out of gas: gas required exceeds: 24999' })
     ),
     {}
   )
@@ -358,6 +366,49 @@ describe('prepareTransactions module', () => {
           origin: 'send',
         })
       ).rejects.toThrowError(EstimateGasExecutionError)
+      expect(AppAnalytics.track).not.toHaveBeenCalled()
+    })
+    it("returns a 'possible' result with the next feeCurrency when gas estimation with the first one is rejected with out of gas", async () => {
+      mocked(estimateFeesPerGas).mockResolvedValue({
+        maxFeePerGas: BigInt(1),
+        maxPriorityFeePerGas: BigInt(2),
+        baseFeePerGas: BigInt(1),
+      })
+      mocked(estimateGas)
+        .mockRejectedValueOnce(mockOutOfGasRejectedError)
+        .mockResolvedValueOnce(BigInt(1_000))
+
+      const result = await prepareTransactions({
+        feeCurrencies: mockFeeCurrencies,
+        spendToken: mockSpendToken,
+        spendTokenAmount: new BigNumber(1_000),
+        decreasedAmountGasFeeMultiplier: 1,
+        baseTransactions: [
+          {
+            from: '0xfrom' as Address,
+            to: '0xto' as Address,
+            data: '0xdata',
+          },
+        ],
+        origin: 'send',
+      })
+      expect(result).toStrictEqual({
+        type: 'possible',
+        feeCurrency: mockFeeCurrencies[1],
+        transactions: [
+          {
+            from: '0xfrom',
+            to: '0xto',
+            data: '0xdata',
+            feeCurrency: mockFeeCurrencies[1].address,
+            gas: BigInt(1_000),
+            maxFeePerGas: BigInt(1),
+            maxPriorityFeePerGas: BigInt(2),
+            _baseFeePerGas: BigInt(1),
+          },
+        ],
+      })
+      expect(estimateGas).toHaveBeenCalledTimes(2)
       expect(AppAnalytics.track).not.toHaveBeenCalled()
     })
     it("returns a 'need-decrease-spend-amount-for-gas' result when spending the exact max amount of a feeCurrency, and no other feeCurrency has enough balance to pay for the fee", async () => {
@@ -850,6 +901,20 @@ describe('prepareTransactions module', () => {
     })
     it('returns null if estimateGas throws InvalidInputRpcError with gas required exceeds allowance', async () => {
       mocked(estimateGas).mockRejectedValue(mockInvalidInputRpcError)
+      const baseTransaction: TransactionRequest = { from: '0x123' }
+      const estimateTransactionOutput = await tryEstimateTransaction({
+        client: mockPublicClient,
+        baseTransaction,
+        maxFeePerGas: BigInt(456),
+        feeCurrencySymbol: 'FEE',
+        feeCurrencyAddress: '0xabc',
+        maxPriorityFeePerGas: BigInt(789),
+        baseFeePerGas: BigInt(200),
+      })
+      expect(estimateTransactionOutput).toEqual(null)
+    })
+    it('returns null if estimateGas throws TransactionRejectedRpcError with out of gas', async () => {
+      mocked(estimateGas).mockRejectedValue(mockOutOfGasRejectedError)
       const baseTransaction: TransactionRequest = { from: '0x123' }
       const estimateTransactionOutput = await tryEstimateTransaction({
         client: mockPublicClient,

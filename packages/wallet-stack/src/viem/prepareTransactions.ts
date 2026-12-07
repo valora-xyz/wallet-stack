@@ -21,6 +21,7 @@ import {
   ExecutionRevertedError,
   Hex,
   InvalidInputRpcError,
+  TransactionRejectedRpcError,
   TransactionRequestEIP1559,
   encodeFunctionData,
   erc20Abi,
@@ -270,7 +271,10 @@ export async function tryEstimateTransaction({
           ) ||
             /transfer amount exceeds balance/.test((e.cause as ExecutionRevertedError).details))) ||
         (e.cause.name === 'InvalidInputRpcError' &&
-          /gas required exceeds allowance/.test((e.cause as InvalidInputRpcError).details)))
+          /gas required exceeds allowance/.test((e.cause as InvalidInputRpcError).details)) ||
+        // reth (e.g. Alchemy on Celo) rejects with "out of gas: gas required exceeds: N" when the fee currency balance only covers N gas
+        (e.cause.name === 'TransactionRejectedRpcError' &&
+          /out of gas/.test((e.cause as TransactionRejectedRpcError).details)))
     ) {
       // too much gas was needed
       Logger.warn(TAG, `Couldn't estimate gas with feeCurrency ${feeCurrencySymbol}`, e)
