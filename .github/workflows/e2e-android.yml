@@ -18,13 +18,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
-      # The release build and the emulator need more disk than the image leaves free.
-      # We install our own Android SDK in $HOME/android-tools, so the preinstalled one can go.
-      - name: Free disk space
-        run: |
-          df -h /
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost
-          df -h /
       - uses: google-github-actions/auth@v2
         if: ${{ env.SECRETS_AVAILABLE }}
         with:
@@ -109,6 +102,10 @@ jobs:
           # Install Ninja
           sudo apt-get update -y
           sudo apt-get install ninja-build
+
+          # Detox runs the build command from detox.config.js with /bin/sh, which is dash
+          # on Ubuntu and has no pushd
+          sudo ln -sf bash /bin/sh
 
           # Allow the emulator to use /dev/kvm
           sudo adduser $USER kvm
