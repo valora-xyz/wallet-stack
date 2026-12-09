@@ -2853,18 +2853,12 @@
     "@json-rpc-tools/types" "^1.7.6"
     "@pedrouid/environment" "^1.0.1"
 
-"@mento-protocol/mento-core-ts@^0.2.0":
-  version "0.2.3"
-  resolved "https://registry.yarnpkg.com/@mento-protocol/mento-core-ts/-/mento-core-ts-0.2.3.tgz#ff72599760f18048b9342b890b64974b78fffe03"
-  integrity sha512-Fjj0t2a6xqpHTbhfafioqjkY9ZDBsq3oy/DkRizihDI2zul/PFQJfQwyy7WDSSc/cNAflevBeSJyqTPTv9HD/Q==
-
-"@mento-protocol/mento-sdk@^1.0.3":
-  version "1.0.3"
-  resolved "https://registry.yarnpkg.com/@mento-protocol/mento-sdk/-/mento-sdk-1.0.3.tgz#3507701243611147682310496d60b5ede7ff25a0"
-  integrity sha512-IzyAnMZJTjE2XIIR8uEebsaovYCGCCnhvpc/Du4xiC2dkfjbs4N+Mjae8/osQ0PDPuGXcjZ7DQR8vBvmz9b0wg==
+"@mento-protocol/mento-sdk@^3.4.0":
+  version "3.4.0"
+  resolved "https://registry.yarnpkg.com/@mento-protocol/mento-sdk/-/mento-sdk-3.4.0.tgz#557b31295510d5efe81cb1f1c6f477b24c88ffeb"
+  integrity sha512-7seD+uoTgvxPDdU9eVDRAv0qcb2q6qM2N5VN15sBRaAtM0vSv++3hn7fNgzF8Nm722IonRIbsyW94qqs0xGpiw==
   dependencies:
-    "@mento-protocol/mento-core-ts" "^0.2.0"
-    mento-router-ts "^0.2.0"
+    viem "^2.21.44"
 
 "@msgpack/msgpack@3.1.2":
   version "3.1.2"
@@ -11827,11 +11821,6 @@ memoize-one@^5.0.0:
   resolved "https://registry.yarnpkg.com/memoize-one/-/memoize-one-5.2.1.tgz#8337aa3c4335581839ec01c3d594090cebe8f00e"
   integrity sha512-zYiwtZUcYyXKo/np96AGZAckk+FWWsUdJ3cHGGmld7+AhvcWmQyGCYUh1hc4Q/pkOhb65dQR/pqCyK0cOaHz4Q==
 
-mento-router-ts@^0.2.0:
-  version "0.2.0"
-  resolved "https://registry.yarnpkg.com/mento-router-ts/-/mento-router-ts-0.2.0.tgz#729f51a68a15fd7d19f7a3d907ae2ce7bb401048"
-  integrity sha512-wE142p1CSZSmqavPrkB3F++1/h/V6QNMm9wtFf9tdu3/4FgtkByFUOGmyIOaQVFldHle0POfZqC7KM5j3ZQgKA==
-
 meow@^13.0.0:
   version "13.2.0"
   resolved "https://registry.yarnpkg.com/meow/-/meow-13.2.0.tgz#6b7d63f913f984063b3cc261b6e8800c4cd3474f"
@@ -16851,7 +16840,7 @@ viem@2.36.0:
     ox "0.9.1"
     ws "8.18.3"
 
-viem@^2.38.0:
+viem@^2.21.44, viem@^2.38.0:
   version "2.38.2"
   resolved "https://registry.yarnpkg.com/viem/-/viem-2.38.2.tgz#55d7c2f44b52cfbafa822f24aa796cc2ac5afd78"
   integrity sha512-MJDiTDD9gfOT7lPQRimdmw+g46hU/aWJ3loqb+tN6UBOO00XEd0O4LJx+Kp5/uCRnMlJr8zJ1bNzCK7eG6gMjg==
