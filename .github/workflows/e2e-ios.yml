@@ -12,9 +12,9 @@ jobs:
       # `if` conditions can't directly access secrets, so we use a workaround
       # See https://docs.github.com/en/actions/security-guides/encrypted-secrets#using-encrypted-secrets-in-a-workflow
       SECRETS_AVAILABLE: ${{ secrets.SECRETS_AVAILABLE }}
-      BASH_ENV: ~/.profile
     name: iOS (${{ inputs.ios-version  }})
-    runs-on: ios-e2e-group
+    # Xcode 16.4 is the default on macos-15 and ships the iOS 18.5 simulator runtime
+    runs-on: macos-15
     steps:
       - uses: google-github-actions/auth@v2
         if: ${{ env.SECRETS_AVAILABLE }}
@@ -37,15 +37,24 @@ jobs:
             E2E_WALLET_12_WORDS_MNEMONIC:projects/1027349420744/secrets/E2E_WALLET_12_WORDS_MNEMONIC
             E2E_ALCHEMY_API_KEY:projects/1027349420744/secrets/E2E_ALCHEMY_API_KEY
       - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_16.4.app
+      - name: Install applesimutils
+        run: brew tap wix/brew && brew install applesimutils
+      - name: Print Xcode and simulators
+        run: |
+          xcodebuild -version
+          xcrun simctl list runtimes
+          xcrun simctl list devicetypes | grep 'iPhone SE'
       - uses: ./.github/actions/yarn-install
-      - name: Check E2E wallet balance
-        run: NODE_OPTIONS='--unhandled-rejections=strict' yarn ts-node ./e2e/scripts/check-e2e-wallet-balance.ts
-        working-directory: apps/example
       - name: Prebuild
         run: yarn run e2e:prebuild
         working-directory: apps/example
       - name: Create Detox Build
         run: yarn run e2e:build:ios-release
+        working-directory: apps/example
+      - name: Check E2E wallet balance
+        run: NODE_OPTIONS='--unhandled-rejections=strict' yarn ts-node ./e2e/scripts/check-e2e-wallet-balance.ts
         working-directory: apps/example
       - name: Run Detox
         run: >
@@ -57,7 +66,7 @@ jobs:
           --record-logs=failing
           --loglevel info
           --debug-synchronization 10000
-          --maxWorkers 6
+          --maxWorkers 2
           --retries 3
         working-directory: apps/example
         timeout-minutes: 45

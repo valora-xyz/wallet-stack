@@ -56,6 +56,13 @@ module.exports = {
         os: 'iOS 17.2',
       },
     },
+    'simulator.18.5': {
+      type: 'ios.simulator',
+      device: {
+        type: 'iPhone SE (3rd generation)',
+        os: 'iOS 18.5',
+      },
+    },
     emulator: {
       type: 'android.emulator',
       device: {
@@ -79,6 +86,10 @@ module.exports = {
     },
     'ios.release.17.2': {
       device: 'simulator.17.2',
+      app: 'ios.release',
+    },
+    'ios.release.18.5': {
+      device: 'simulator.18.5',
       app: 'ios.release',
     },
     'android.debug': {
