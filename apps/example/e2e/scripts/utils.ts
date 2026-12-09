@@ -22,7 +22,7 @@ export async function checkBalance(
   for (const [tokenSymbol, tokenBalance] of Object.entries(balance)) {
     if (tokenSymbols.includes(tokenSymbol) && tokenBalance < minBalance) {
       throw new Error(
-        `${balance} balance of ${address} is below ${minBalance}. Please refill from the faucet or run ./fund-e2e-accounts.ts if a Valora Dev.`
+        `${tokenSymbol} balance of ${address} is ${tokenBalance}, below ${minBalance}. Please refill from the faucet or run ./fund-e2e-accounts.ts if a Valora Dev.`
       )
     }
   }
@@ -74,7 +74,10 @@ export async function transferToken(
 
   const amountInSmallestUnit = utils.parseUnits(amount, token.decimals)
   const txObj = await contract.populateTransaction.transfer(to, amountInSmallestUnit)
-  const tx = await signer.sendTransaction(txObj)
+  // Estimate gas without fee fields. With them, the node first takes gas * fee from
+  // the sender's CELO, so a CELO transfer close to the balance fails estimation.
+  const gasLimit = await signer.provider.estimateGas(txObj)
+  const tx = await signer.sendTransaction({ ...txObj, gasLimit })
   const receipt = await tx.wait()
   console.log(`Received transfer tx hash ${receipt.transactionHash} with status ${receipt.status}`)
 
