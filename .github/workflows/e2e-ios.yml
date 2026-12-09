@@ -12,9 +12,18 @@ jobs:
       # `if` conditions can't directly access secrets, so we use a workaround
       # See https://docs.github.com/en/actions/security-guides/encrypted-secrets#using-encrypted-secrets-in-a-workflow
       SECRETS_AVAILABLE: ${{ secrets.SECRETS_AVAILABLE }}
-      BASH_ENV: ~/.profile
+      # Compiler cache for the native build, settings from the React Native ccache guide
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 2G
+      CCACHE_SLOPPINESS: clang_index_store,file_stat_matches,include_file_ctime,include_file_mtime,ivfsoverlay,pch_defines,modules,system_headers,time_macros
+      CCACHE_FILECLONE: true
+      CCACHE_DEPEND: true
+      CCACHE_INODECACHE: true
+      DETOX_WORKERS: 2
     name: iOS (${{ inputs.ios-version  }})
-    runs-on: ios-e2e-group
+    # Xcode 16.4 is the default on macos-15 and ships the iOS 18.5 simulator runtime
+    runs-on: macos-15
+    timeout-minutes: 270
     steps:
       - uses: google-github-actions/auth@v2
         if: ${{ env.SECRETS_AVAILABLE }}
@@ -37,15 +46,58 @@ jobs:
             E2E_WALLET_12_WORDS_MNEMONIC:projects/1027349420744/secrets/E2E_WALLET_12_WORDS_MNEMONIC
             E2E_ALCHEMY_API_KEY:projects/1027349420744/secrets/E2E_ALCHEMY_API_KEY
       - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_16.4.app
+      - name: Install applesimutils and ccache
+        run: |
+          brew tap wix/brew
+          brew trust --formula wix/brew/applesimutils
+          brew install applesimutils ccache
+      - name: Print Xcode and simulators
+        run: |
+          xcodebuild -version
+          xcrun simctl list runtimes
+          xcrun simctl list devicetypes | grep 'iPhone SE'
       - uses: ./.github/actions/yarn-install
+      - name: Prebuild
+        # USE_CCACHE makes the Expo Podfile route clang through ccache
+        run: USE_CCACHE=1 yarn run e2e:prebuild
+        working-directory: apps/example
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ios-ccache-${{ hashFiles('yarn.lock') }}-${{ github.run_id }}
+          restore-keys: |
+            ios-ccache-${{ hashFiles('yarn.lock') }}-
+            ios-ccache-
+      - name: Create Detox Build
+        run: |
+          ccache --zero-stats
+          yarn run e2e:build:ios-release
+          ccache --show-stats
+        working-directory: apps/example
+      # Save right after the build, the job-level post step would skip the save when tests fail
+      - uses: actions/cache/save@v4
+        with:
+          path: .ccache
+          key: ios-ccache-${{ hashFiles('yarn.lock') }}-${{ github.run_id }}
+      - name: Boot simulators
+        # One booted simulator per Detox worker, so Detox does not create and boot them itself
+        run: |
+          RUNTIME=com.apple.CoreSimulator.SimRuntime.iOS-${INPUTS_IOS_VERSION//./-}
+          DEVICE_TYPE='iPhone SE (3rd generation)'
+          list() { xcrun simctl list devices -j | jq -r --arg r "$RUNTIME" --arg n "$DEVICE_TYPE" '.devices[$r][]? | select(.name == $n) | .udid'; }
+          while [ "$(list | wc -l)" -lt "$DETOX_WORKERS" ]; do
+            xcrun simctl create "$DEVICE_TYPE" "$DEVICE_TYPE" "$RUNTIME"
+          done
+          for udid in $(list | head -n "$DETOX_WORKERS"); do
+            xcrun simctl bootstatus "$udid" -b
+          done
+          xcrun simctl list devices booted
+        env:
+          INPUTS_IOS_VERSION: ${{ inputs.ios-version }}
       - name: Check E2E wallet balance
         run: NODE_OPTIONS='--unhandled-rejections=strict' yarn ts-node ./e2e/scripts/check-e2e-wallet-balance.ts
-        working-directory: apps/example
-      - name: Prebuild
-        run: yarn run e2e:prebuild
-        working-directory: apps/example
-      - name: Create Detox Build
-        run: yarn run e2e:build:ios-release
         working-directory: apps/example
       - name: Run Detox
         run: >
@@ -54,13 +106,13 @@ jobs:
           --artifacts-location e2e/artifacts
           --take-screenshots=failing
           --record-videos=failing
-          --record-logs=failing
+          --record-logs=all
           --loglevel info
           --debug-synchronization 10000
-          --maxWorkers 6
+          --maxWorkers $DETOX_WORKERS
           --retries 3
         working-directory: apps/example
-        timeout-minutes: 45
+        timeout-minutes: 150
         env:
           E2E_WALLET_CONNECT_PROJECT_ID: ${{ steps.google-secrets.outputs.E2E_WALLET_CONNECT_PROJECT_ID }}
           E2E_DEFAULT_RECIPIENT_MNEMONIC: ${{ steps.google-secrets.outputs.E2E_DEFAULT_RECIPIENT_MNEMONIC }}
@@ -80,7 +132,7 @@ jobs:
       #     check_name: iOS (${{ inputs.ios-version }}) e2e Test Report
       #     report_paths: 'e2e/test-results/junit.xml'
       - name: 'Upload iOS E2E Artifacts'
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ios-${{ inputs.ios-version }}-e2e-artifact
