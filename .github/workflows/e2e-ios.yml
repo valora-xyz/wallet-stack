@@ -40,7 +40,10 @@ jobs:
       - name: Select Xcode
         run: sudo xcode-select -s /Applications/Xcode_16.4.app
       - name: Install applesimutils
-        run: brew tap wix/brew && brew install applesimutils
+        run: |
+          brew tap wix/brew
+          brew trust --formula wix/brew/applesimutils
+          brew install applesimutils
       - name: Print Xcode and simulators
         run: |
           xcodebuild -version
