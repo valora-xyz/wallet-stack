@@ -26,13 +26,13 @@ module.exports = {
       type: 'android.apk',
       binaryPath: 'android/app/build/outputs/apk/debug/app-debug.apk',
       build:
-        'pushd android && ./gradlew app:assembleDebug app:assembleAndroidTest -DtestBuildType=debug && popd',
+        'cd android && ./gradlew app:assembleDebug app:assembleAndroidTest -DtestBuildType=debug',
     },
     'android.release': {
       type: 'android.apk',
       binaryPath: 'android/app/build/outputs/apk/release/app-release.apk',
       build:
-        'pushd android && ./gradlew app:assembleRelease app:assembleAndroidTest -DtestBuildType=release && popd',
+        'cd android && ./gradlew app:assembleRelease app:assembleAndroidTest -DtestBuildType=release',
     },
   },
   devices: {

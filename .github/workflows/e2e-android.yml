@@ -103,10 +103,6 @@ jobs:
           sudo apt-get update -y
           sudo apt-get install ninja-build
 
-          # Detox runs the build command from detox.config.js with /bin/sh, which is dash
-          # on Ubuntu and has no pushd
-          sudo ln -sf bash /bin/sh
-
           # Allow the emulator to use /dev/kvm
           sudo adduser $USER kvm
           sudo chown $USER /dev/kvm
@@ -121,6 +117,25 @@ jobs:
         working-directory: apps/example
       - name: Check E2E wallet balance
         run: NODE_OPTIONS='--unhandled-rejections=strict' yarn ts-node ./e2e/scripts/check-e2e-wallet-balance.ts
+        working-directory: apps/example
+      - name: Watch emulator network
+        # Emulators sometimes lose their data connection, then the app stays on "Connecting…" and
+        # onboarding fails. Log the default network of each emulator and restart Wi-Fi when it is gone.
+        run: |
+          mkdir -p e2e/artifacts
+          nohup bash -c '
+            while true; do
+              for d in $(adb devices | awk "/^emulator-/{print \$1}"); do
+                net=$(adb -s "$d" shell dumpsys connectivity 2>/dev/null | grep -m1 "Active default network" | tr -d "\r")
+                echo "$(date -u +%T) $d $net"
+                if [[ "$net" == *none* ]]; then
+                  echo "$(date -u +%T) $d restarting wifi"
+                  adb -s "$d" shell svc wifi disable
+                  adb -s "$d" shell svc wifi enable
+                fi
+              done
+              sleep 15
+            done' > e2e/artifacts/emulator-network.log 2>&1 &
         working-directory: apps/example
       - name: Run Detox
         run: >
