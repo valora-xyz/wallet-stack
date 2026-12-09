@@ -6,6 +6,7 @@ import {
   erc20Abi,
   Hex,
   http,
+  parseUnits,
   publicActions,
 } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
@@ -86,6 +87,37 @@ export async function transferToken(
   }
 
   return receipt
+}
+
+// Pays gas in the transferred token (Celo fee currency), so the sender needs no CELO.
+// Works only for tokens that are fee currencies by their own address (cUSD, cEUR),
+// not for tokens that need an adapter (USDC, USDT). The sender must keep some of the
+// token on top of `amount` to cover the fee.
+export async function transferTokenPayingFeeInToken(
+  token: Token,
+  amount: string, // in decimal
+  to: Address,
+  privateKey: Hex
+) {
+  const client = createWalletClient({
+    account: privateKeyToAccount(privateKey),
+    chain: celo,
+    transport: http(),
+  }).extend(publicActions)
+
+  const hash = await client.writeContract({
+    address: token.address as Address,
+    abi: erc20Abi,
+    functionName: 'transfer',
+    args: [to, parseUnits(amount, token.decimals)],
+    feeCurrency: token.address as Address,
+  })
+  const receipt = await client.waitForTransactionReceipt({ hash })
+  console.log(`Received transfer tx hash ${hash} with status ${receipt.status}`)
+
+  if (receipt.status !== 'success') {
+    throw new Error(`Transfer reverted. Tx hash: ${hash}`)
+  }
 }
 
 export async function wipe1155AssetsForAddress(address: string): Promise<void> {
