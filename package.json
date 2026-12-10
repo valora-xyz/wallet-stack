@@ -92,7 +92,7 @@
     "form-data": "^3.0.5",
     "lottie-react-native": "^5.1.6",
     "mixpanel-react-native": "^3.2.1",
-    "qs": "^6.14.1",
+    "qs": "^6.16.0",
     "react": "19.1.0",
     "react-native": "0.81.5",
     "react-native-adjust": "^4.38.1",
