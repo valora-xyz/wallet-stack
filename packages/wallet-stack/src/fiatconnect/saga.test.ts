@@ -1696,7 +1696,7 @@ describe('Fiatconnect saga', () => {
     const mockFcClient = {
       transferOut: mockTransferOut,
     }
-    jest.mocked(uuidv4).mockReturnValue('mock-uuidv4')
+    jest.mocked<() => string>(uuidv4).mockReturnValue('mock-uuidv4')
     it('calls the fiatconnect transfer function and returns the transfer results', async () => {
       mockTransferOut.mockResolvedValueOnce(
         Result.ok({
