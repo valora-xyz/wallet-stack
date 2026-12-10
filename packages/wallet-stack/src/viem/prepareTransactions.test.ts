@@ -93,6 +93,19 @@ describe('prepareTransactions module', () => {
     ),
     {}
   )
+  // op-geth and reth answer with a bare "execution reverted" (no reason) when the fee balance caps gas below what a proxy token call needs
+  const mockBareRevertError = new EstimateGasExecutionError(
+    new ExecutionRevertedError({
+      cause: new BaseError('test mock', { details: 'execution reverted' }),
+    }),
+    {}
+  )
+  const mockRevertWithReasonError = new EstimateGasExecutionError(
+    new ExecutionRevertedError({
+      cause: new BaseError('test mock', { details: 'execution reverted: some other reason' }),
+    }),
+    {}
+  )
 
   const mockNativeFeeCurrency = {
     address: '0xfee1',
@@ -409,6 +422,50 @@ describe('prepareTransactions module', () => {
         ],
       })
       expect(estimateGas).toHaveBeenCalledTimes(2)
+      expect(AppAnalytics.track).not.toHaveBeenCalled()
+    })
+    it("returns a 'possible' result with the next feeCurrency when gas estimation with the first one is a bare revert caused by the fee balance", async () => {
+      mocked(estimateFeesPerGas).mockResolvedValue({
+        maxFeePerGas: BigInt(1),
+        maxPriorityFeePerGas: BigInt(2),
+        baseFeePerGas: BigInt(1),
+      })
+      mocked(estimateGas)
+        .mockRejectedValueOnce(mockBareRevertError)
+        .mockResolvedValueOnce(BigInt(900)) // probe without fee fields
+        .mockResolvedValueOnce(BigInt(1_000))
+
+      const result = await prepareTransactions({
+        feeCurrencies: mockFeeCurrencies,
+        spendToken: mockSpendToken,
+        spendTokenAmount: new BigNumber(1_000),
+        decreasedAmountGasFeeMultiplier: 1,
+        baseTransactions: [
+          {
+            from: '0xfrom' as Address,
+            to: '0xto' as Address,
+            data: '0xdata',
+          },
+        ],
+        origin: 'send',
+      })
+      expect(result).toStrictEqual({
+        type: 'possible',
+        feeCurrency: mockFeeCurrencies[1],
+        transactions: [
+          {
+            from: '0xfrom',
+            to: '0xto',
+            data: '0xdata',
+            feeCurrency: mockFeeCurrencies[1].address,
+            gas: BigInt(1_000),
+            maxFeePerGas: BigInt(1),
+            maxPriorityFeePerGas: BigInt(2),
+            _baseFeePerGas: BigInt(1),
+          },
+        ],
+      })
+      expect(estimateGas).toHaveBeenCalledTimes(3)
       expect(AppAnalytics.track).not.toHaveBeenCalled()
     })
     it("returns a 'need-decrease-spend-amount-for-gas' result when spending the exact max amount of a feeCurrency, and no other feeCurrency has enough balance to pay for the fee", async () => {
@@ -926,6 +983,64 @@ describe('prepareTransactions module', () => {
         baseFeePerGas: BigInt(200),
       })
       expect(estimateTransactionOutput).toEqual(null)
+    })
+    it('returns null if estimateGas throws a bare revert and the estimate without fee fields succeeds', async () => {
+      mocked(estimateGas)
+        .mockRejectedValueOnce(mockBareRevertError)
+        .mockResolvedValueOnce(BigInt(123))
+      const baseTransaction: TransactionRequest = { from: '0x123', to: '0x456', data: '0xdata' }
+      const estimateTransactionOutput = await tryEstimateTransaction({
+        client: mockPublicClient,
+        baseTransaction,
+        maxFeePerGas: BigInt(456),
+        feeCurrencySymbol: 'FEE',
+        feeCurrencyAddress: '0xabc',
+        maxPriorityFeePerGas: BigInt(789),
+        baseFeePerGas: BigInt(200),
+      })
+      expect(estimateTransactionOutput).toEqual(null)
+      expect(estimateGas).toHaveBeenCalledTimes(2)
+      expect(estimateGas).toHaveBeenLastCalledWith(mockPublicClient, {
+        from: '0x123',
+        to: '0x456',
+        data: '0xdata',
+        feeCurrency: '0xabc',
+        account: '0x123',
+      })
+    })
+    it('throws the original error if estimateGas throws a bare revert and the estimate without fee fields also fails', async () => {
+      mocked(estimateGas)
+        .mockRejectedValueOnce(mockBareRevertError)
+        .mockRejectedValueOnce(new Error('probe failed'))
+      const baseTransaction: TransactionRequest = { from: '0x123' }
+      await expect(() =>
+        tryEstimateTransaction({
+          client: mockPublicClient,
+          baseTransaction,
+          maxFeePerGas: BigInt(456),
+          feeCurrencySymbol: 'FEE',
+          feeCurrencyAddress: '0xabc',
+          maxPriorityFeePerGas: BigInt(789),
+          baseFeePerGas: BigInt(200),
+        })
+      ).rejects.toBe(mockBareRevertError)
+      expect(estimateGas).toHaveBeenCalledTimes(2)
+    })
+    it('throws without a second estimate if estimateGas throws a revert with an unknown reason', async () => {
+      mocked(estimateGas).mockRejectedValue(mockRevertWithReasonError)
+      const baseTransaction: TransactionRequest = { from: '0x123' }
+      await expect(() =>
+        tryEstimateTransaction({
+          client: mockPublicClient,
+          baseTransaction,
+          maxFeePerGas: BigInt(456),
+          feeCurrencySymbol: 'FEE',
+          feeCurrencyAddress: '0xabc',
+          maxPriorityFeePerGas: BigInt(789),
+          baseFeePerGas: BigInt(200),
+        })
+      ).rejects.toBe(mockRevertWithReasonError)
+      expect(estimateGas).toHaveBeenCalledTimes(1)
     })
     it('throws if estimateGas throws error for some other reason besides insufficient funds', async () => {
       mocked(estimateGas).mockRejectedValue(mockExceededAllowanceError)
