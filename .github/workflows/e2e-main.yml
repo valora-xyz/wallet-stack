@@ -45,7 +45,7 @@ jobs:
       fail-fast: false
       matrix:
         # 15.2 is not included as it runs on the merge queue
-        ios-version: ['17.2']
+        ios-version: ['18.5']
     uses: ./.github/workflows/e2e-ios.yml
     with:
       ios-version: ${{ matrix.ios-version }}

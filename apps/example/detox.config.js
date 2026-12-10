@@ -26,13 +26,13 @@ module.exports = {
       type: 'android.apk',
       binaryPath: 'android/app/build/outputs/apk/debug/app-debug.apk',
       build:
-        'pushd android && ./gradlew app:assembleDebug app:assembleAndroidTest -DtestBuildType=debug && popd',
+        'cd android && ./gradlew app:assembleDebug app:assembleAndroidTest -DtestBuildType=debug',
     },
     'android.release': {
       type: 'android.apk',
       binaryPath: 'android/app/build/outputs/apk/release/app-release.apk',
       build:
-        'pushd android && ./gradlew app:assembleRelease app:assembleAndroidTest -DtestBuildType=release && popd',
+        'cd android && ./gradlew app:assembleRelease app:assembleAndroidTest -DtestBuildType=release',
     },
   },
   devices: {
@@ -54,6 +54,13 @@ module.exports = {
       device: {
         type: 'iPhone SE (3rd generation)',
         os: 'iOS 17.2',
+      },
+    },
+    'simulator.18.5': {
+      type: 'ios.simulator',
+      device: {
+        type: 'iPhone SE (3rd generation)',
+        os: 'iOS 18.5',
       },
     },
     emulator: {
@@ -79,6 +86,10 @@ module.exports = {
     },
     'ios.release.17.2': {
       device: 'simulator.17.2',
+      app: 'ios.release',
+    },
+    'ios.release.18.5': {
+      device: 'simulator.18.5',
       app: 'ios.release',
     },
     'android.debug': {
