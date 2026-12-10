@@ -1,4 +1,6 @@
 import { spawn, spawnSync } from 'child_process'
+import * as fs from 'fs'
+import * as os from 'os'
 import * as $ from 'shelljs'
 import yargs from 'yargs'
 
@@ -36,11 +38,23 @@ function waitUntil(description: string, command: string, timeoutSeconds: number)
 $.exec(`sdkmanager "${image}"`)
 $.exec(`avdmanager create avd --force --name ${emulatorName} --package "${image}" --device pixel`)
 
-const iniLocation = `~/.android/avd/${emulatorName}.ini`
-$.echo('hw.cpu.ncore=1').toEnd(iniLocation)
-$.echo('hw.ramSize=4096').toEnd(iniLocation)
-$.echo('hw.sdCard=yes').toEnd(iniLocation)
-$.echo('sdcard.size=1000M').toEnd(iniLocation)
+// Hardware settings live in the AVD's config.ini; the <name>.ini next to it only points to the AVD.
+// Detox runs two emulators on a 4 vCPU / 16 GB runner, so each one gets 2 cores and 3 GB.
+const configIni = `${os.homedir()}/.android/avd/${emulatorName}.avd/config.ini`
+const hardware: Record<string, string> = {
+  'hw.cpu.ncore': '2',
+  'hw.ramSize': '3072',
+  'hw.sdCard': 'yes',
+  'sdcard.size': '1000M',
+}
+const keptLines = fs
+  .readFileSync(configIni, 'utf8')
+  .split('\n')
+  .filter((line) => line && !(line.split('=')[0].trim() in hardware))
+const hardwareLines = Object.entries(hardware).map(([key, value]) => `${key}=${value}`)
+fs.writeFileSync(configIni, [...keptLines, ...hardwareLines].join('\n') + '\n')
+$.echo(`${configIni}:`)
+$.cat(configIni)
 
 const child = spawn(
   `emulator -avd ${emulatorName} -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim`,
@@ -60,6 +74,15 @@ $.exec(
   'adb shell am startservice com.linkedin.android.testbutler/com.linkedin.android.testbutler.ButlerService'
 )
 waitUntil('the TestButler service', 'adb shell ps | grep -q butler', 120)
+
+// Animations slow the slower hosted machine down and make Espresso wait for idle
+for (const setting of [
+  'window_animation_scale',
+  'transition_animation_scale',
+  'animator_duration_scale',
+]) {
+  $.exec(`adb shell settings put global ${setting} 0`)
+}
 
 $.echo('Background service running! Saving snapshot...')
 $.exec('timeout 300 adb emu avd snapshot save ci_boot')
