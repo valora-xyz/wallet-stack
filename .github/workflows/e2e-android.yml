@@ -5,6 +5,11 @@ on:
       android-api-level:
         required: true
         type: number
+      # TEMPORARY (android iteration branch)
+      detox-specs:
+        required: false
+        type: string
+        default: ''
 
 jobs:
   android:
@@ -62,6 +67,11 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
       - uses: ./.github/actions/yarn-install
+      # TEMPORARY (android iteration branch): log machine load for the whole job
+      - name: Watch resources
+        run: |
+          mkdir -p apps/example/e2e/artifacts
+          nohup bash -c 'while true; do date -u +%T; uptime; free -m; ps -eo pid,pcpu,pmem,rss,comm --sort=-pcpu | head -12; echo; sleep 30; done' > apps/example/e2e/artifacts/resources.log 2>&1 &
       - name: Prebuild
         run: yarn run e2e:prebuild
         working-directory: apps/example
@@ -152,6 +162,7 @@ jobs:
           --headless
           --retries 3
           --device-boot-args="-snapshot ci_boot"
+          ${{ inputs.detox-specs }}
         working-directory: apps/example
         env:
           E2E_WALLET_CONNECT_PROJECT_ID: ${{ steps.google-secrets.outputs.E2E_WALLET_CONNECT_PROJECT_ID }}

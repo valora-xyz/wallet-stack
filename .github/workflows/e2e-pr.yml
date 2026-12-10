@@ -1,6 +1,11 @@
 name: E2E - PR
 on:
   workflow_dispatch:
+    # TEMPORARY (android iteration branch): run a subset of specs
+    inputs:
+      detox-specs:
+        type: string
+        default: ''
   pull_request:
     branches:
       - main
@@ -18,10 +23,6 @@ jobs:
     uses: ./.github/workflows/e2e-android.yml
     with:
       android-api-level: 34
+      detox-specs: ${{ inputs.detox-specs }}
     secrets: inherit
-  ios:
-    name: iOS
-    uses: ./.github/workflows/e2e-ios.yml
-    with:
-      ios-version: '18.5'
-    secrets: inherit
+  # TEMPORARY (android iteration branch): iOS job removed
