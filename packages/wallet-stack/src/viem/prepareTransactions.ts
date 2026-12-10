@@ -280,6 +280,30 @@ export async function tryEstimateTransaction({
       Logger.warn(TAG, `Couldn't estimate gas with feeCurrency ${feeCurrencySymbol}`, e)
       return null
     }
+    // A revert with no reason can also mean the node capped gas at what the fee balance pays for
+    // (op-geth and reth do this). Nodes only apply that cap when a fee cap is set, so estimate
+    // again without fee fields: if that passes, this fee currency cannot pay; else it is a real revert.
+    if (
+      e instanceof Error &&
+      e.name === 'EstimateGasExecutionError' &&
+      e.cause instanceof Error &&
+      e.cause.name === 'ExecutionRevertedError' &&
+      (e.cause as ExecutionRevertedError).details === 'execution reverted'
+    ) {
+      const probeSucceeded = await estimateGas(client, {
+        ...(tx as any),
+        maxFeePerGas: undefined,
+        maxPriorityFeePerGas: undefined,
+        account: tx.from,
+      }).then(
+        () => true,
+        () => false
+      )
+      if (probeSucceeded) {
+        Logger.warn(TAG, `Couldn't estimate gas with feeCurrency ${feeCurrencySymbol}`, e)
+        return null
+      }
+    }
     throw e
   }
 
