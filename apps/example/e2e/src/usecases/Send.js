@@ -1,6 +1,7 @@
 import jestExpect from 'expect'
 import {
   DEFAULT_RECIPIENT_ADDRESS,
+  WALLET_SINGLE_VERIFIED_ADDRESS,
   WALLET_SINGLE_VERIFIED_PHONE_NUMBER,
   WALLET_SINGLE_VERIFIED_PHONE_NUMBER_DISPLAY,
 } from '../utils/consts'
@@ -179,7 +180,9 @@ export default Send = () => {
     })
   })
 
-  describe('When multi-token send flow to phone number with one address', () => {
+  // The identity service also returns SocialConnect (MiniPay) mappings, and this number has a
+  // MiniPay wallet besides the Valora one, so the app asks which wallet to send to.
+  describe('When multi-token send flow to phone number with a Valora and a MiniPay address', () => {
     beforeAll(async () => {
       await launchApp({ delete: true })
       await quickOnboarding()
@@ -202,8 +205,12 @@ export default Send = () => {
       await isElementVisible('RecipientItem', 0)
     })
 
-    it('Then tapping a recipient should navigate to Send Enter Amount screen', async () => {
+    it('Then tapping a recipient and its Valora address should navigate to Send Enter Amount screen', async () => {
       await element(by.id('RecipientItem')).atIndex(0).tap()
+      await waitForElementById(`SelectRecipientAddress/Row/${WALLET_SINGLE_VERIFIED_ADDRESS}`, {
+        timeout: 30_000,
+        tap: true,
+      })
       await waitForElementById('SendEnterAmount/TokenAmountInput', { timeout: 30_000 })
     })
 
