@@ -125,6 +125,13 @@ jobs:
       - name: Create Detox Build
         run: yarn run e2e:build:android-release
         working-directory: apps/example
+      - name: Stop Gradle daemons
+        # The Gradle and Kotlin daemons keep about 5.5 GB of RAM and some CPU after the build.
+        # With them alive the runner swaps while the two emulators run the tests.
+        run: |
+          ./gradlew --stop
+          pkill -f '[K]otlinCompileDaemon' || true
+        working-directory: apps/example/android
       - name: Check E2E wallet balance
         run: NODE_OPTIONS='--unhandled-rejections=strict' yarn ts-node ./e2e/scripts/check-e2e-wallet-balance.ts
         working-directory: apps/example
