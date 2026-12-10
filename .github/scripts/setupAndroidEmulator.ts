@@ -53,8 +53,7 @@ const keptLines = fs
   .filter((line) => line && !(line.split('=')[0].trim() in hardware))
 const hardwareLines = Object.entries(hardware).map(([key, value]) => `${key}=${value}`)
 fs.writeFileSync(configIni, [...keptLines, ...hardwareLines].join('\n') + '\n')
-$.echo(`${configIni}:`)
-$.cat(configIni)
+$.echo(`${configIni}:\n${fs.readFileSync(configIni, 'utf8')}`)
 
 const child = spawn(
   `emulator -avd ${emulatorName} -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim`,
