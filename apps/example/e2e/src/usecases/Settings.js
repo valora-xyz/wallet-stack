@@ -2,7 +2,7 @@ import { dismissBanners } from '../utils/banners'
 import { navigateToHome, navigateToPreferences, navigateToProfile } from '../utils/navigation'
 import { scrollIntoView, waitForElementById } from '../utils/utils'
 
-const faker = require('@faker-js/faker')
+const { faker } = require('@faker-js/faker/locale/en')
 
 export default Settings = () => {
   beforeEach(async () => {
