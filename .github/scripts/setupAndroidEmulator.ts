@@ -56,7 +56,10 @@ $.exec('until [ `adb shell ps | grep butler | wc -l` -gt 0 ]; do sleep 3; done')
 $.echo('Background service running! Saving snapshot...')
 $.exec('adb emu avd snapshot save ci_boot')
 $.echo('Snapshot saved! Killing emulator...')
-child.kill()
+// child is the /bin/sh wrapper; with dash as /bin/sh, killing it leaves the emulator running
+$.exec('adb emu kill')
 
 // Wait until the emulator is off
-$.exec('until [ `adb devices | grep emulator | wc -l` -gt 0 ]; do sleep 3; done')
+$.exec('until [ `adb devices | grep emulator | wc -l` -eq 0 ]; do sleep 3; done')
+// and until the process is gone, else Detox sees its lock and refuses to start another emulator
+$.exec('while pgrep -f qemu-system > /dev/null; do sleep 3; done')
