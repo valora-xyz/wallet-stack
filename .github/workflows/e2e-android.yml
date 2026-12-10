@@ -124,6 +124,13 @@ jobs:
         env:
           # The emulator is x86_64, so do not compile native code for the other ABIs
           ORG_GRADLE_PROJECT_reactNativeArchitectures: x86_64
+      - name: Stop Gradle daemons
+        # The Gradle and Kotlin daemons keep about 5.5 GB of RAM and some CPU after the build.
+        # With them alive the runner swaps while the two emulators run the tests.
+        run: |
+          ./gradlew --stop
+          pkill -f '[K]otlinCompileDaemon' || true
+        working-directory: apps/example/android
       - name: Check E2E wallet balance
         if: ${{ !inputs.build-only }}
         run: NODE_OPTIONS='--unhandled-rejections=strict' yarn ts-node ./e2e/scripts/check-e2e-wallet-balance.ts
