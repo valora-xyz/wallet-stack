@@ -89,7 +89,7 @@
     "expo-build-properties": "~1.0.10",
     "expo-camera": "~17.0.10",
     "expo-image": "~3.0.11",
-    "form-data": "^3.0.4",
+    "form-data": "^3.0.5",
     "lottie-react-native": "^5.1.6",
     "mixpanel-react-native": "^3.2.1",
     "qs": "^6.14.1",
