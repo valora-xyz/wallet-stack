@@ -130,7 +130,7 @@
     "knip/js-yaml": "^4.3.2",
     "**/viem/ws": "^8.23.0",
     "**/ethers/ws": "^8.23.0",
-    "**/@react-navigation/*/nanoid": "^3.3.18"
+    "**/@react-navigation/*/nanoid": "^5.0.0"
   },
   "multi-release": {
     "deps": {
