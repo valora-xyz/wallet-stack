@@ -400,7 +400,7 @@ describe('sendPointsEvent', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     jest.useFakeTimers({ now: new Date(mockTime).getTime() })
-    jest.mocked(uuidv4).mockReturnValue(mockId)
+    jest.mocked<() => string>(uuidv4).mockReturnValue(mockId)
   })
 
   it('should add and remove pending points event in case of successful fetch', () => {
