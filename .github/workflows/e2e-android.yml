@@ -12,38 +12,13 @@ on:
         default: false
 
 jobs:
-  android:
-    env:
-      # `if` conditions can't directly access secrets, so we use a workaround
-      # See https://docs.github.com/en/actions/security-guides/encrypted-secrets#using-encrypted-secrets-in-a-workflow
-      SECRETS_AVAILABLE: ${{ secrets.SECRETS_AVAILABLE }}
-      BASH_ENV: ~/.profile
-    name: Android (SDK ${{ inputs.android-api-level }})
+  build:
+    name: Android build (SDK ${{ inputs.android-api-level }})
     # Standard GitHub-hosted runner: 4 vCPU, 16 GB RAM, KVM available.
     # Pinned because the job uses the Android SDK of this image.
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 60
     steps:
-      - uses: google-github-actions/auth@v2
-        if: ${{ env.SECRETS_AVAILABLE && !inputs.build-only }}
-        with:
-          project_id: celo-mobile-mainnet
-          credentials_json: ${{ secrets.MAINNET_SERVICE_ACCOUNT_KEY }}
-      - name: Google Secrets
-        if: ${{ env.SECRETS_AVAILABLE && !inputs.build-only }}
-        id: google-secrets
-        uses: google-github-actions/get-secretmanager-secrets@v2.2.2
-        with:
-          secrets: |-
-            E2E_WALLET_CONNECT_PROJECT_ID:projects/1027349420744/secrets/E2E_WALLET_CONNECT_PROJECT_ID
-            E2E_DEFAULT_RECIPIENT_MNEMONIC:projects/1027349420744/secrets/E2E_DEFAULT_RECIPIENT_MNEMONIC
-            E2E_DEFAULT_RECIPIENT_PRIVATE_KEY:projects/1027349420744/secrets/E2E_DEFAULT_RECIPIENT_PRIVATE_KEY
-            E2E_WALLET_MNEMONIC:projects/1027349420744/secrets/E2E_WALLET_MNEMONIC
-            E2E_WALLET_PRIVATE_KEY:projects/1027349420744/secrets/E2E_WALLET_PRIVATE_KEY
-            E2E_WALLET_SINGLE_VERIFIED_MNEMONIC:projects/1027349420744/secrets/E2E_WALLET_SINGLE_VERIFIED_MNEMONIC
-            E2E_WALLET_MULTIPLE_VERIFIED_MNEMONIC:projects/1027349420744/secrets/E2E_WALLET_MULTIPLE_VERIFIED_MNEMONIC
-            E2E_WALLET_12_WORDS_MNEMONIC:projects/1027349420744/secrets/E2E_WALLET_12_WORDS_MNEMONIC
-            E2E_ALCHEMY_API_KEY:projects/1027349420744/secrets/E2E_ALCHEMY_API_KEY
       - uses: actions/checkout@v4
       - name: Set env
         # Use the Android SDK of the runner image (ANDROID_HOME). It has the command line tools,
@@ -52,11 +27,6 @@ jobs:
           echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> $GITHUB_PATH
           echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
           echo "$ANDROID_HOME/emulator" >> $GITHUB_PATH
-          # These command line tools put AVDs under $XDG_CONFIG_HOME. Use one fixed place, so
-          # avdmanager, the emulator, Detox and setupAndroidEmulator.ts agree.
-          # avdmanager falls back to that place when this directory does not exist.
-          mkdir -p "$HOME/.android/avd"
-          echo "ANDROID_AVD_HOME=$HOME/.android/avd" >> $GITHUB_ENV
       # A run can only read caches from its own branch and from main, so only main writes this
       # cache (see the save step). Other branches restore the latest main entry.
       - name: Restore Gradle cache
@@ -106,17 +76,7 @@ jobs:
 
           # Install Android SDK (a no-op when the image has these already)
           sdkmanager "platform-tools" "platforms;android-${{ env.ANDROID_COMPILE_SDK_VERSION }}"
-
-          # Allow the emulator to use /dev/kvm
-          sudo adduser $USER kvm
-          sudo chown $USER /dev/kvm
         shell: bash
-      - name: Setup emulator
-        if: ${{ !inputs.build-only }}
-        run: >
-          yarn ts-node ./.github/scripts/setupAndroidEmulator.ts
-          --image "system-images;android-${{ inputs.android-api-level }};default;x86_64"
-          --emulatorName Pixel_API_${{ inputs.android-api-level }}_AOSP_x86_64
       - name: Create Detox Build
         # A build-only run has nothing to add when the cache for this yarn.lock exists already
         if: ${{ !(inputs.build-only && steps.gradle-cache.outputs.cache-hit == 'true') }}
@@ -141,12 +101,113 @@ jobs:
             ~/.gradle/caches
             ~/.gradle/wrapper
           key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
-      - name: Check E2E wallet balance
+      - name: Upload the app
         if: ${{ !inputs.build-only }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-${{ inputs.android-api-level }}-e2e-app
+          path: apps/example/android/app/build/outputs/apk
+          retention-days: 1
+
+  test:
+    needs: build
+    if: ${{ !inputs.build-only }}
+    env:
+      # `if` conditions can't directly access secrets, so we use a workaround
+      # See https://docs.github.com/en/actions/security-guides/encrypted-secrets#using-encrypted-secrets-in-a-workflow
+      SECRETS_AVAILABLE: ${{ secrets.SECRETS_AVAILABLE }}
+      BASH_ENV: ~/.profile
+    name: Android test (SDK ${{ inputs.android-api-level }}, ${{ matrix.group }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        # The specs of each group are in the "Select specs" step
+        group: [transactions, onboarding-and-account, assets-and-ramps, qr-and-home, other]
+    steps:
+      - uses: google-github-actions/auth@v2
+        if: ${{ env.SECRETS_AVAILABLE }}
+        with:
+          project_id: celo-mobile-mainnet
+          credentials_json: ${{ secrets.MAINNET_SERVICE_ACCOUNT_KEY }}
+      - name: Google Secrets
+        if: ${{ env.SECRETS_AVAILABLE }}
+        id: google-secrets
+        uses: google-github-actions/get-secretmanager-secrets@v2.2.2
+        with:
+          secrets: |-
+            E2E_WALLET_CONNECT_PROJECT_ID:projects/1027349420744/secrets/E2E_WALLET_CONNECT_PROJECT_ID
+            E2E_DEFAULT_RECIPIENT_MNEMONIC:projects/1027349420744/secrets/E2E_DEFAULT_RECIPIENT_MNEMONIC
+            E2E_DEFAULT_RECIPIENT_PRIVATE_KEY:projects/1027349420744/secrets/E2E_DEFAULT_RECIPIENT_PRIVATE_KEY
+            E2E_WALLET_MNEMONIC:projects/1027349420744/secrets/E2E_WALLET_MNEMONIC
+            E2E_WALLET_PRIVATE_KEY:projects/1027349420744/secrets/E2E_WALLET_PRIVATE_KEY
+            E2E_WALLET_SINGLE_VERIFIED_MNEMONIC:projects/1027349420744/secrets/E2E_WALLET_SINGLE_VERIFIED_MNEMONIC
+            E2E_WALLET_MULTIPLE_VERIFIED_MNEMONIC:projects/1027349420744/secrets/E2E_WALLET_MULTIPLE_VERIFIED_MNEMONIC
+            E2E_WALLET_12_WORDS_MNEMONIC:projects/1027349420744/secrets/E2E_WALLET_12_WORDS_MNEMONIC
+            E2E_ALCHEMY_API_KEY:projects/1027349420744/secrets/E2E_ALCHEMY_API_KEY
+      - uses: actions/checkout@v4
+      - name: Set env
+        # Use the Android SDK of the runner image (ANDROID_HOME). It has the command line tools,
+        # the platforms and the build tools. Gradle and sdkmanager add the NDK and the emulator.
+        run: |
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> $GITHUB_PATH
+          echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
+          echo "$ANDROID_HOME/emulator" >> $GITHUB_PATH
+          # These command line tools put AVDs under $XDG_CONFIG_HOME. Use one fixed place, so
+          # avdmanager, the emulator, Detox and setupAndroidEmulator.ts agree.
+          # avdmanager falls back to that place when this directory does not exist.
+          mkdir -p "$HOME/.android/avd"
+          echo "ANDROID_AVD_HOME=$HOME/.android/avd" >> $GITHUB_ENV
+      - uses: ./.github/actions/yarn-install
+      - name: Setup runner
+        run: |
+          # Temporarily disable checking for EPIPE error and use yes to accept all licenses
+          set +o pipefail
+          yes | sdkmanager --licenses
+          set -o pipefail
+
+          # Allow the emulator to use /dev/kvm
+          sudo adduser $USER kvm
+          sudo chown $USER /dev/kvm
+      - name: Setup emulator
+        run: >
+          yarn ts-node ./.github/scripts/setupAndroidEmulator.ts
+          --image "system-images;android-${{ inputs.android-api-level }};default;x86_64"
+          --emulatorName Pixel_API_${{ inputs.android-api-level }}_AOSP_x86_64
+      - name: Download the app
+        uses: actions/download-artifact@v4
+        with:
+          name: android-${{ inputs.android-api-level }}-e2e-app
+          path: apps/example/android/app/build/outputs/apk
+      - name: Select specs
+        id: specs
+        # Spec groups by feature. The transactions specs send funds from the same mainnet wallet, so
+        # they stay in one group: no more than two of them run at the same time, as with one job.
+        # "other" runs all specs that are in no group, so a new spec file always runs.
+        run: |
+          declare -A groups=(
+            [transactions]='Send DeepLinkSend WalletConnect SelectRecipientAddress'
+            [onboarding-and-account]='NewAccountOnboarding RestoreAccountOnboarding ResetAccount Pin Settings'
+            [assets-and-ramps]='Assets OnRamps OffRamps'
+            [qr-and-home]='QRScanner QRScannerAddressOnly QRScannerCeloPay HomeFeed Discover'
+          )
+          group='${{ matrix.group }}'
+          if [[ "$group" == other ]]; then
+            grouped=" ${groups[*]} "
+            specs=$(for f in e2e/src/*.spec.js; do n=$(basename "$f" .spec.js); [[ "$grouped" == *" $n "* ]] || echo "$f"; done)
+          else
+            specs=$(for n in ${groups[$group]}; do ls "e2e/src/$n.spec.js"; done)
+          fi
+          echo "$specs"
+          # With no spec arguments Detox would run all the specs
+          [[ -n "$specs" ]]
+          echo "list=$(echo $specs)" >> $GITHUB_OUTPUT
+        working-directory: apps/example
+      - name: Check E2E wallet balance
         run: NODE_OPTIONS='--unhandled-rejections=strict' yarn ts-node ./e2e/scripts/check-e2e-wallet-balance.ts
         working-directory: apps/example
       - name: Watch emulator network
-        if: ${{ !inputs.build-only }}
         # Emulators sometimes lose their data connection, then the app stays on "Connecting…" and
         # onboarding fails. Log the default network of each emulator and restart Wi-Fi when it is gone.
         run: |
@@ -166,7 +227,6 @@ jobs:
             done' > e2e/artifacts/emulator-network.log 2>&1 &
         working-directory: apps/example
       - name: Run Detox
-        if: ${{ !inputs.build-only }}
         run: >
           yarn detox test
           --device-name Pixel_API_${{ inputs.android-api-level }}_AOSP_x86_64
@@ -181,6 +241,7 @@ jobs:
           --headless
           --retries 3
           --device-boot-args="-snapshot ci_boot"
+          ${{ steps.specs.outputs.list }}
         working-directory: apps/example
         env:
           E2E_WALLET_CONNECT_PROJECT_ID: ${{ steps.google-secrets.outputs.E2E_WALLET_CONNECT_PROJECT_ID }}
@@ -201,14 +262,27 @@ jobs:
       #     check_name: Android (${{ inputs.android-api-level }}) e2e Test Report
       #     report_paths: 'e2e/test-results/junit.xml'
       - name: 'Upload Android E2E Artifacts'
-        if: ${{ !inputs.build-only && (failure() || cancelled()) }}
+        if: failure() || cancelled()
         uses: actions/upload-artifact@v4
         with:
-          name: android-${{ inputs.android-api-level }}-e2e-artifact
+          name: android-${{ inputs.android-api-level }}-${{ matrix.group }}-e2e-artifact
           path: apps/example/e2e/artifacts
       - name: 'Upload Android E2E HTML Report'
-        if: ${{ !inputs.build-only && always() }}
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: android-${{ inputs.android-api-level }}-e2e-test-report
+          name: android-${{ inputs.android-api-level }}-${{ matrix.group }}-e2e-test-report
           path: apps/example/e2e/test-results
+
+  # The required status check. It passes only when the build and all test groups pass.
+  android:
+    name: Android (SDK ${{ inputs.android-api-level }})
+    needs: [build, test]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check the results
+        run: |
+          echo "build: ${{ needs.build.result }}, test: ${{ needs.test.result }}"
+          [[ "${{ needs.build.result }}" == success ]]
+          [[ "${{ needs.test.result }}" == success || ( "${{ inputs.build-only }}" == true && "${{ needs.test.result }}" == skipped ) ]]
