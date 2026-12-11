@@ -91,7 +91,7 @@ jobs:
 
   test:
     # One simulator per runner: two simulators overloaded the 3-core hosted Mac
-    name: iOS test (${{ inputs.ios-version }}, ${{ matrix.shard }})
+    name: iOS test (${{ inputs.ios-version }}, ${{ matrix.group }})
     # Starts together with the build: the simulator warm-up and setup run while the app builds
     runs-on: macos-15
     timeout-minutes: 150
@@ -99,16 +99,22 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - shard: 1
+          - group: transactions
             # These specs send transactions from the same mainnet wallet; in parallel their nonces could collide
             specs: Send DeepLinkSend WalletConnect SelectRecipientAddress
-          - shard: 2
-            specs: Assets OnRamps Pin QRScanner Notifications
-          - shard: 3
-            specs: NewAccountOnboarding OffRamps Support Settings QRScannerAddressOnly
-          - shard: 4
-            # All other specs, also new ones
-            other-specs: Send DeepLinkSend WalletConnect SelectRecipientAddress Assets OnRamps Pin QRScanner Notifications NewAccountOnboarding OffRamps Support Settings QRScannerAddressOnly
+          - group: onboarding-and-account
+            specs: NewAccountOnboarding RestoreAccountOnboarding ResetAccount Pin
+          - group: assets-and-ramps
+            specs: Assets OnRamps OffRamps
+          - group: qr-and-home
+            specs: QRScanner QRScannerAddressOnly QRScannerCeloPay HomeFeed Discover CeloPage Notifications
+          - group: settings-support-and-other
+            # Settings, Support and every spec that no other group lists, so new specs also run
+            other-specs: >-
+              Send DeepLinkSend WalletConnect SelectRecipientAddress
+              NewAccountOnboarding RestoreAccountOnboarding ResetAccount Pin
+              Assets OnRamps OffRamps
+              QRScanner QRScannerAddressOnly QRScannerCeloPay HomeFeed Discover CeloPage Notifications
     env:
       # `if` conditions can't directly access secrets, so we use a workaround
       # See https://docs.github.com/en/actions/security-guides/encrypted-secrets#using-encrypted-secrets-in-a-workflow
@@ -230,19 +236,19 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ios-${{ inputs.ios-version }}-${{ strategy.job-index }}-e2e-artifact
+          name: ios-${{ inputs.ios-version }}-${{ matrix.group }}-e2e-artifact
           path: apps/example/e2e/artifacts
       - name: 'Upload iOS E2E HTML Report'
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ios-${{ inputs.ios-version }}-${{ strategy.job-index }}-test-report
+          name: ios-${{ inputs.ios-version }}-${{ matrix.group }}-test-report
           path: apps/example/e2e/test-results
       - name: 'Close simulators'
         if: always()
         run: xcrun simctl shutdown all
 
-  # Keeps the single check name `iOS (<version>)` for the build and all test shards
+  # Keeps the single check name `iOS (<version>)` for the build and all test groups
   result:
     name: iOS (${{ inputs.ios-version }})
     needs: [build, test]
