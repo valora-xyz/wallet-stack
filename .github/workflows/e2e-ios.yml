@@ -161,6 +161,10 @@ jobs:
           brew trust --formula wix/brew/applesimutils
           brew install applesimutils
       - uses: ./.github/actions/yarn-install
+      - name: Build Detox framework cache
+        # The Detox postinstall script builds it, but it does not run when node_modules comes from the cache
+        run: yarn detox build-framework-cache --detox
+        working-directory: apps/example
       - name: Wait for the app build
         env:
           GH_TOKEN: ${{ github.token }}
