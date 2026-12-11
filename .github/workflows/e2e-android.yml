@@ -52,16 +52,23 @@ jobs:
           echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
           echo "$ANDROID_HOME/emulator" >> $GITHUB_PATH
           echo "ANDROID_SDK_ROOT=" >> $GITHUB_ENV
-      - name: Cache
-        uses: actions/cache@v4
+      # A run can only read caches from its own branch and from main, so only main writes this
+      # cache (see the save step). Other branches restore the latest main entry.
+      - name: Restore Gradle cache
+        id: gradle-cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-            ${{ env.ANDROID_HOME }}
-          key: ${{ runner.os }}-e2e-android-${{ inputs.android-api-level }}-${{ hashFiles('yarn.lock') }}
+          key: ${{ runner.os }}-e2e-android-gradle-${{ hashFiles('yarn.lock', 'patches/*.patch') }}
           restore-keys: |
-            ${{ runner.os }}-e2e-android-${{ inputs.android-api-level }}-
+            ${{ runner.os }}-e2e-android-gradle-
+      - name: Enable Gradle build cache
+        # Task outputs go to ~/.gradle/caches/build-cache-1, so a warm cache skips most compile tasks
+        run: |
+          mkdir -p ~/.gradle
+          echo "org.gradle.caching=true" >> ~/.gradle/gradle.properties
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
@@ -119,6 +126,8 @@ jobs:
           --image "system-images;android-${{ inputs.android-api-level }};default;x86_64"
           --emulatorName Pixel_API_${{ inputs.android-api-level }}_AOSP_x86_64
       - name: Create Detox Build
+        # A build-only run has nothing to add when the cache for this yarn.lock exists already
+        if: ${{ !(inputs.build-only && steps.gradle-cache.outputs.cache-hit == 'true') }}
         run: yarn run e2e:build:android-release
         working-directory: apps/example
         env:
@@ -131,6 +140,15 @@ jobs:
           ./gradlew --stop
           pkill -f '[K]otlinCompileDaemon' || true
         working-directory: apps/example/android
+      - name: Save Gradle cache
+        # After the daemons stop, so the cache files are complete
+        if: ${{ github.ref == 'refs/heads/main' && steps.gradle-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
       - name: Check E2E wallet balance
         if: ${{ !inputs.build-only }}
         run: NODE_OPTIONS='--unhandled-rejections=strict' yarn ts-node ./e2e/scripts/check-e2e-wallet-balance.ts

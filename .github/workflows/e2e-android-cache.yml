@@ -1,0 +1,20 @@
+name: E2E - Android cache
+on:
+  # Pull requests can only restore caches from main, so main fills the Gradle cache of the
+  # Android e2e job. The build runs only when the cache key (yarn.lock, patches) is new.
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Android
+    uses: ./.github/workflows/e2e-android.yml
+    with:
+      android-api-level: 34
+      build-only: true
