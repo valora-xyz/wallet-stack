@@ -6,19 +6,75 @@ on:
         required: true
         type: string
 
+env:
+  # Xcode 16.4 is the default on macos-15 and ships the iOS 18.5 simulator runtime
+  XCODE_PATH: /Applications/Xcode_16.4.app
+  APP_ARTIFACT: ios-${{ inputs.ios-version }}-app
+
 jobs:
-  ios:
+  build:
+    name: iOS build (${{ inputs.ios-version }})
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: sudo xcode-select -s "$XCODE_PATH"
+      - uses: ./.github/actions/yarn-install
+      - name: Prebuild
+        run: yarn run e2e:prebuild
+        working-directory: apps/example
+      - name: Create Detox Build
+        run: yarn run e2e:build:ios-release
+        working-directory: apps/example
+      - name: Pack app
+        # tar keeps the file modes that the artifact zip drops
+        run: tar -czf "$RUNNER_TEMP/app.tgz" -C apps/example/ios/build/Build/Products Release-iphonesimulator/wallet.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APP_ARTIFACT }}
+          path: ${{ runner.temp }}/app.tgz
+          retention-days: 3
+
+  test:
+    # One simulator per runner: two simulators overloaded the 3-core hosted Mac
+    name: iOS test (${{ inputs.ios-version }}, ${{ matrix.shard }})
+    # Starts together with the build: the simulator warm-up and setup run while the app builds
+    runs-on: macos-15
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: 1
+            # These specs send transactions from the same mainnet wallet; in parallel their nonces could collide
+            specs: Send DeepLinkSend WalletConnect SelectRecipientAddress
+          - shard: 2
+            specs: Assets OnRamps Pin QRScanner Notifications
+          - shard: 3
+            specs: NewAccountOnboarding OffRamps Support Settings QRScannerAddressOnly
+          - shard: 4
+            # All other specs, also new ones
+            other-specs: Send DeepLinkSend WalletConnect SelectRecipientAddress Assets OnRamps Pin QRScanner Notifications NewAccountOnboarding OffRamps Support Settings QRScannerAddressOnly
     env:
       # `if` conditions can't directly access secrets, so we use a workaround
       # See https://docs.github.com/en/actions/security-guides/encrypted-secrets#using-encrypted-secrets-in-a-workflow
       SECRETS_AVAILABLE: ${{ secrets.SECRETS_AVAILABLE }}
-      # Two simulators on the 3-core hosted Mac made app install and launch exceed the 300 s hook timeout
-      DETOX_WORKERS: 1
-    name: iOS (${{ inputs.ios-version  }})
-    # Xcode 16.4 is the default on macos-15 and ships the iOS 18.5 simulator runtime
-    runs-on: macos-15
-    timeout-minutes: 330
+      SIMULATOR_RUNTIME: iOS-${{ inputs.ios-version }}
     steps:
+      - name: Start simulator
+        # The first app launch on a fresh simulator took between 30 s and 18 min, so warm it up in the background
+        run: |
+          sudo xcode-select -s "$XCODE_PATH"
+          RUNTIME=com.apple.CoreSimulator.SimRuntime.${SIMULATOR_RUNTIME//./-}
+          DEVICE_TYPE='iPhone SE (3rd generation)'
+          udid=$(xcrun simctl list devices -j | jq -r --arg r "$RUNTIME" --arg n "$DEVICE_TYPE" 'first(.devices[$r][]? | select(.name == $n) | .udid) // empty')
+          udid=${udid:-$(xcrun simctl create "$DEVICE_TYPE" "$DEVICE_TYPE" "$RUNTIME")}
+          nohup bash -c "set -e; SECONDS=0
+            xcrun simctl bootstatus $udid -b; echo \"booted after \$SECONDS s\"
+            xcrun simctl launch $udid com.apple.Preferences; echo \"first launch after \$SECONDS s\"
+            xcrun simctl terminate $udid com.apple.Preferences; echo \"ready after \$SECONDS s\"" \
+            > "$RUNNER_TEMP/simulator.log" 2>&1 && echo 0 > "$RUNNER_TEMP/simulator-status" || echo 1 > "$RUNNER_TEMP/simulator-status" &
       - uses: google-github-actions/auth@v2
         if: ${{ env.SECRETS_AVAILABLE }}
         with:
@@ -40,61 +96,66 @@ jobs:
             E2E_WALLET_12_WORDS_MNEMONIC:projects/1027349420744/secrets/E2E_WALLET_12_WORDS_MNEMONIC
             E2E_ALCHEMY_API_KEY:projects/1027349420744/secrets/E2E_ALCHEMY_API_KEY
       - uses: actions/checkout@v4
-      - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode_16.4.app
       - name: Install applesimutils
         run: |
           brew tap wix/brew
           brew trust --formula wix/brew/applesimutils
           brew install applesimutils
-      - name: Print Xcode and simulators
-        run: |
-          xcodebuild -version
-          xcrun simctl list runtimes
-          xcrun simctl list devicetypes | grep 'iPhone SE'
       - uses: ./.github/actions/yarn-install
-      - name: Prebuild
-        run: yarn run e2e:prebuild
-        working-directory: apps/example
-      - name: Create Detox Build
-        run: yarn run e2e:build:ios-release
-        working-directory: apps/example
-      - name: Boot simulators
-        # One booted simulator per Detox worker, so Detox does not create and boot them itself
-        run: |
-          RUNTIME=com.apple.CoreSimulator.SimRuntime.iOS-${INPUTS_IOS_VERSION//./-}
-          DEVICE_TYPE='iPhone SE (3rd generation)'
-          list() { xcrun simctl list devices -j | jq -r --arg r "$RUNTIME" --arg n "$DEVICE_TYPE" '.devices[$r][]? | select(.name == $n) | .udid'; }
-          while [ "$(list | wc -l)" -lt "$DETOX_WORKERS" ]; do
-            xcrun simctl create "$DEVICE_TYPE" "$DEVICE_TYPE" "$RUNTIME"
-          done
-          for udid in $(list | head -n "$DETOX_WORKERS"); do
-            xcrun simctl bootstatus "$udid" -b
-            # The first app launch on a fresh simulator takes up to 13 minutes; do it here, not in a test hook
-            time xcrun simctl launch "$udid" com.apple.Preferences
-            time xcrun simctl terminate "$udid" com.apple.Preferences
-          done
-          xcrun simctl list devices booted
+      - name: Wait for the app build
         env:
-          INPUTS_IOS_VERSION: ${{ inputs.ios-version }}
+          GH_TOKEN: ${{ github.token }}
+          BUILD_JOB: iOS build (${{ inputs.ios-version }})
+        run: |
+          while :; do
+            build=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" \
+              --jq '.jobs[] | select(.name | endswith(env.BUILD_JOB)) | "\(.status) \(.conclusion)"')
+            case "$build" in
+              'completed success') break ;;
+              completed*) echo "The app build did not succeed: $build"; exit 1 ;;
+            esac
+            sleep 30
+          done
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ env.APP_ARTIFACT }}
+          path: ${{ runner.temp }}
+      - name: Unpack app
+        run: |
+          mkdir -p apps/example/ios/build/Build/Products
+          tar -xzf "$RUNNER_TEMP/app.tgz" -C apps/example/ios/build/Build/Products
+      - name: Wait for simulator
+        run: |
+          while [ ! -f "$RUNNER_TEMP/simulator-status" ]; do sleep 5; done
+          cat "$RUNNER_TEMP/simulator.log"
+          xcrun simctl list devices booted
+          exit "$(cat "$RUNNER_TEMP/simulator-status")"
       - name: Check E2E wallet balance
         run: NODE_OPTIONS='--unhandled-rejections=strict' yarn ts-node ./e2e/scripts/check-e2e-wallet-balance.ts
         working-directory: apps/example
       - name: Run Detox
-        run: >
-          yarn detox test
-          --configuration ios.release.${{ inputs.ios-version }}
-          --artifacts-location e2e/artifacts
-          --take-screenshots=failing
-          --record-videos=failing
-          --record-logs=all
-          --loglevel info
-          --debug-synchronization 10000
-          --maxWorkers $DETOX_WORKERS
-          --retries 3
+        run: |
+          if [ -n "$OTHER_SPECS" ]; then
+            SPECS=$(cd e2e/src && ls *.spec.js | sed 's/\.spec\.js$//' | grep -vxF -f <(printf '%s\n' $OTHER_SPECS))
+          fi
+          echo "Specs:" $SPECS
+          # Plain paths: Detox runs Jest in a shell, so regex characters would break the command
+          yarn detox test \
+            --configuration ios.release.${{ inputs.ios-version }} \
+            --artifacts-location e2e/artifacts \
+            --take-screenshots=failing \
+            --record-videos=failing \
+            --record-logs=all \
+            --loglevel info \
+            --debug-synchronization 10000 \
+            --maxWorkers 1 \
+            --retries 3 \
+            $(printf 'e2e/src/%s.spec.js ' $SPECS)
         working-directory: apps/example
-        timeout-minutes: 240
+        timeout-minutes: 120
         env:
+          SPECS: ${{ matrix.specs }}
+          OTHER_SPECS: ${{ matrix.other-specs }}
           E2E_WALLET_CONNECT_PROJECT_ID: ${{ steps.google-secrets.outputs.E2E_WALLET_CONNECT_PROJECT_ID }}
           E2E_DEFAULT_RECIPIENT_MNEMONIC: ${{ steps.google-secrets.outputs.E2E_DEFAULT_RECIPIENT_MNEMONIC }}
           E2E_DEFAULT_RECIPIENT_PRIVATE_KEY: ${{ steps.google-secrets.outputs.E2E_DEFAULT_RECIPIENT_PRIVATE_KEY }}
@@ -116,14 +177,29 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ios-${{ inputs.ios-version }}-e2e-artifact
+          name: ios-${{ inputs.ios-version }}-${{ strategy.job-index }}-e2e-artifact
           path: apps/example/e2e/artifacts
       - name: 'Upload iOS E2E HTML Report'
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ios-${{ inputs.ios-version }}-test-report
+          name: ios-${{ inputs.ios-version }}-${{ strategy.job-index }}-test-report
           path: apps/example/e2e/test-results
       - name: 'Close simulators'
         if: always()
         run: xcrun simctl shutdown all
+
+  # Keeps the single check name `iOS (<version>)` for the build and all test shards
+  result:
+    name: iOS (${{ inputs.ios-version }})
+    needs: [build, test]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check build and tests
+        run: |
+          echo "build: $BUILD, test: $TEST"
+          [ "$BUILD" = success ] && [ "$TEST" = success ]
+        env:
+          BUILD: ${{ needs.build.result }}
+          TEST: ${{ needs.test.result }}
