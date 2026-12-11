@@ -1,10 +1,9 @@
-import { Mento } from '@mento-protocol/mento-sdk'
+import { ChainId, deadlineFromMinutes, Mento } from '@mento-protocol/mento-sdk'
 import dotenv from 'dotenv'
-// Would be nice to use viem, but mento is using ethers
-import { utils, Wallet } from 'ethers'
-import { Address } from 'viem'
+import { Wallet } from 'ethers'
+import { Address, parseUnits } from 'viem'
 import {
-  CELO,
+  CEUR,
   CUSD,
   E2E_TEST_FAUCET,
   E2E_TEST_WALLET,
@@ -13,12 +12,48 @@ import {
   REFILL_TOKENS,
   TOKENS_BY_SYMBOL,
 } from './consts'
-import { Token } from './types'
 import { checkBalance, getCeloTokensBalance, transferToken } from './utils'
 
 dotenv.config({ path: `${__dirname}/../.env` })
 
 const valoraTestFaucetSecret = process.env['E2E_TEST_FAUCET_SECRET']!
+
+const AMOUNT_TO_SEND = 6
+const MIN_WALLET_BALANCE = 20
+// Keep some CELO in the faucet to pay gas
+const FAUCET_CELO_GAS_RESERVE = 1
+// Skip tiny swaps that only burn gas
+const MIN_REBALANCE_DIFFERENCE = 2
+
+// Mento has no CELO pools anymore (CELO/USDm and CELO/EURm are gone from the
+// broker and Mento v3 has no CELO pool), so only cUSD (USDm) and cEUR (EURm)
+// can be rebalanced. CELO must be topped up by hand.
+async function rebalanceStables(signer: Wallet, balances: Record<string, number>) {
+  const difference = balances.cUSD - balances.cEUR
+  if (Math.abs(difference) < MIN_REBALANCE_DIFFERENCE) {
+    return
+  }
+  const [sellToken, buyToken] = difference > 0 ? [CUSD, CEUR] : [CEUR, CUSD]
+  const sellAmount = Math.abs(difference) / 2
+  console.log(`Selling ${sellAmount} ${sellToken.symbol} for ${buyToken.symbol}`)
+
+  const mento = await Mento.create(ChainId.CELO, provider.connection.url)
+  const { approval, swap } = await mento.swap.buildSwapTransaction(
+    sellToken.address,
+    buyToken.address,
+    parseUnits(sellAmount.toString(), sellToken.decimals),
+    E2E_TEST_FAUCET,
+    E2E_TEST_FAUCET,
+    { slippageTolerance: 1, deadline: deadlineFromMinutes(5) }
+  )
+  for (const params of approval ? [approval, swap.params] : [swap.params]) {
+    const receipt = await (await signer.sendTransaction(params)).wait()
+    console.log(`Tx ${receipt.transactionHash} status ${receipt.status}`)
+    if (receipt.status !== 1) {
+      throw new Error(`Tx reverted: ${receipt.transactionHash}`)
+    }
+  }
+}
 
 ;(async () => {
   const walletsToBeFunded: Address[] = [E2E_TEST_WALLET, E2E_TEST_WALLET_SECURE_SEND]
@@ -28,158 +63,48 @@ const valoraTestFaucetSecret = process.env['E2E_TEST_FAUCET_SECRET']!
     console.table(walletBalances[i])
   }
 
-  const faucetTokenBalances = (await getCeloTokensBalance(E2E_TEST_FAUCET)) ?? {}
+  const initialFaucetBalances = (await getCeloTokensBalance(E2E_TEST_FAUCET)) ?? {}
   console.log(`Initial balance for faucet at: ${E2E_TEST_FAUCET}:`)
-  console.table(faucetTokenBalances)
+  console.table(initialFaucetBalances)
 
   // Connect Valora E2E Test Faucet - Private Key Stored in GitHub Secrets
   const signer = new Wallet(valoraTestFaucetSecret, provider)
-  const mento = await Mento.create(signer)
 
-  // Balance Faucet
-  let totalTokenHoldings = 0 // the absolute number of faucet tokens the faucet is holding
-  Object.entries(faucetTokenBalances).forEach(([tokenSymbol, tokenBalance]) => {
-    if (REFILL_TOKENS.includes(tokenSymbol)) {
-      totalTokenHoldings += tokenBalance
-    }
-  })
-  const targetFaucetTokenBalance = totalTokenHoldings / REFILL_TOKENS.length
-
-  async function swapSell(
-    sellToken: Token,
-    buyToken: Token,
-    sellAmount: number, // in decimal
-    maxSlippagePercent: number
-  ) {
-    try {
-      const sellAmountInSmallestUnit = utils.parseUnits(sellAmount.toString(), sellToken.decimals)
-      const quoteAmountOut = await mento.getAmountOut(
-        sellToken.address,
-        buyToken.address,
-        sellAmountInSmallestUnit
-      )
-      console.log(
-        `Selling ${sellAmount} ${sellToken.symbol} for ~${utils.formatUnits(
-          quoteAmountOut,
-          buyToken.decimals
-        )} ${buyToken.symbol} with max slippage of ${maxSlippagePercent}%.`
-      )
-      const allowanceTxObj = await mento.increaseTradingAllowance(
-        sellToken.address,
-        sellAmountInSmallestUnit
-      )
-      const allowanceTx = await signer.sendTransaction(allowanceTxObj)
-      const allowanceReceipt = await allowanceTx.wait()
-      console.log(
-        `Received allowance tx hash ${allowanceReceipt.transactionHash} with status ${allowanceReceipt.status}`
-      )
-      // allow maxSlippagePercent from quote
-      const amountOutMin = quoteAmountOut.mul(100 - maxSlippagePercent).div(100)
-      const swapTxObj = await mento.swapIn(
-        sellToken.address,
-        buyToken.address,
-        sellAmountInSmallestUnit,
-        amountOutMin
-      )
-      const swapTx = await signer.sendTransaction(swapTxObj)
-      const swapTxReceipt = await swapTx.wait()
-      console.log(
-        `Received swap tx hash ${swapTxReceipt.transactionHash} with status ${swapTxReceipt.status}`
-      )
-      if (swapTxReceipt.status !== 1) {
-        throw new Error(`Swap reverted. Tx hash: ${swapTxReceipt.transactionHash}`)
-      }
-    } catch (err) {
-      console.log(`Failed to sell ${sellToken.symbol} for ${buyToken.symbol}`, err)
-    }
+  try {
+    await rebalanceStables(signer, initialFaucetBalances)
+  } catch (err) {
+    console.log('Failed to rebalance cUSD and cEUR, continuing without it', err)
   }
 
-  async function swapBuy(
-    sellToken: Token,
-    buyToken: Token,
-    buyAmount: number, // in decimal
-    maxSlippagePercent: number
-  ) {
-    try {
-      const buyAmountInSmallestUnit = utils.parseUnits(buyAmount.toString(), buyToken.decimals)
-      const quoteAmountIn = await mento.getAmountIn(
-        sellToken.address,
-        buyToken.address,
-        buyAmountInSmallestUnit
-      )
-      console.log(
-        `Buying ${buyAmount} ${buyToken.symbol} with ~${utils.formatUnits(quoteAmountIn, sellToken.decimals)} ${sellToken.symbol} with max slippage of ${maxSlippagePercent}%.`
-      )
-      // allow maxSlippagePercent from quote
-      const amountInMax = quoteAmountIn.mul(100 + maxSlippagePercent).div(100)
-      const allowanceTxObj = await mento.increaseTradingAllowance(sellToken.address, amountInMax)
-      const allowanceTx = await signer.sendTransaction(allowanceTxObj)
-      const allowanceReceipt = await allowanceTx.wait()
-      console.log(
-        `Received allowance tx hash ${allowanceReceipt.transactionHash} with status ${allowanceReceipt.status}`
-      )
-      const swapTxObj = await mento.swapOut(
-        sellToken.address,
-        buyToken.address,
-        buyAmountInSmallestUnit,
-        amountInMax
-      )
-      const swapTx = await signer.sendTransaction(swapTxObj)
-      const swapTxReceipt = await swapTx.wait()
-      console.log(
-        `Received swap tx hash ${swapTxReceipt.transactionHash} with status ${swapTxReceipt.status}`
-      )
-      if (swapTxReceipt.status !== 1) {
-        throw new Error(`Swap reverted. Tx hash: ${swapTxReceipt.transactionHash}`)
-      }
-    } catch (err) {
-      console.log(`Failed to buy ${buyToken.symbol} with ${sellToken.symbol}`, err)
-    }
-  }
-
-  // Ensure that the faucet has enough balance for each refill tokens
-  for (const [tokenSymbol, tokenBalance] of Object.entries(faucetTokenBalances)) {
-    if (!REFILL_TOKENS.includes(tokenSymbol)) {
-      continue
-    }
-
-    if (tokenBalance >= targetFaucetTokenBalance) {
-      console.log(
-        `${tokenSymbol} balance is ${tokenBalance}, which is higher than target ${targetFaucetTokenBalance}.`
-      )
-      const sellAmount = tokenBalance - targetFaucetTokenBalance
-      await swapSell(
-        TOKENS_BY_SYMBOL[tokenSymbol],
-        tokenSymbol === 'CELO' ? CUSD : CELO,
-        sellAmount,
-        1
-      )
-    } else {
-      console.log(
-        `${tokenSymbol} balance is ${tokenBalance}, which is lower than target ${targetFaucetTokenBalance}.`
-      )
-      const buyAmount = targetFaucetTokenBalance - tokenBalance
-      await swapBuy(
-        tokenSymbol === 'CELO' ? CUSD : CELO,
-        TOKENS_BY_SYMBOL[tokenSymbol],
-        buyAmount,
-        1
-      )
-    }
-  }
-
-  // Set Amount To Send
-  const amountToSend = '6'
-  const minBalance = 20
+  const faucetBalances = (await getCeloTokensBalance(E2E_TEST_FAUCET)) ?? {}
+  const neededBySymbol: Record<string, number> = {}
+  const failedTransfers: string[] = []
 
   for (let i = 0; i < walletsToBeFunded.length; i++) {
     const walletAddress = walletsToBeFunded[i]
     const walletBalance = walletBalances[i]
     for (const tokenSymbol of REFILL_TOKENS) {
-      // @ts-ignore
-      if (walletBalance && walletBalance[tokenSymbol] < minBalance) {
-        console.log(`Sending ${amountToSend} ${tokenSymbol} to ${walletAddress}`)
-        await transferToken(TOKENS_BY_SYMBOL[tokenSymbol], amountToSend, walletAddress, signer)
+      if (!walletBalance || walletBalance[tokenSymbol] >= MIN_WALLET_BALANCE) {
+        continue
+      }
+      neededBySymbol[tokenSymbol] = (neededBySymbol[tokenSymbol] ?? 0) + AMOUNT_TO_SEND
+      const reserve = tokenSymbol === 'CELO' ? FAUCET_CELO_GAS_RESERVE : 0
+      if (faucetBalances[tokenSymbol] - reserve < AMOUNT_TO_SEND) {
+        failedTransfers.push(`${AMOUNT_TO_SEND} ${tokenSymbol} to ${walletAddress}: faucet too low`)
+        continue
+      }
+      try {
+        console.log(`Sending ${AMOUNT_TO_SEND} ${tokenSymbol} to ${walletAddress}`)
+        await transferToken(
+          TOKENS_BY_SYMBOL[tokenSymbol],
+          AMOUNT_TO_SEND.toString(),
+          walletAddress,
+          signer
+        )
+        faucetBalances[tokenSymbol] -= AMOUNT_TO_SEND
+      } catch (err) {
+        console.log(`Failed to send ${tokenSymbol} to ${walletAddress}`, err)
+        failedTransfers.push(`${AMOUNT_TO_SEND} ${tokenSymbol} to ${walletAddress}: ${err}`)
       }
     }
   }
@@ -193,6 +118,30 @@ const valoraTestFaucetSecret = process.env['E2E_TEST_FAUCET_SECRET']!
   console.log('Valora Test Faucet:', E2E_TEST_FAUCET)
   console.table(await getCeloTokensBalance(E2E_TEST_FAUCET))
 
-  await checkBalance(E2E_TEST_WALLET)
-  await checkBalance(E2E_TEST_WALLET_SECURE_SEND)
+  const balanceErrors: string[] = []
+  for (const walletAddress of walletsToBeFunded) {
+    try {
+      await checkBalance(walletAddress)
+    } catch (err) {
+      balanceErrors.push(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  if (failedTransfers.length || balanceErrors.length) {
+    const faucetSummary = REFILL_TOKENS.map(
+      (symbol) =>
+        `  ${symbol}: has ${initialFaucetBalances[symbol]}, needed ${neededBySymbol[symbol] ?? 0} this run`
+    ).join('\n')
+    throw new Error(
+      [
+        `Could not fund the e2e wallets. Top up the faucet ${E2E_TEST_FAUCET} by hand.`,
+        `Faucet balance at start of run (rounded down) and amount needed:`,
+        faucetSummary,
+        `Failed transfers:`,
+        ...failedTransfers.map((line) => `  ${line}`),
+        `Wallet checks:`,
+        ...balanceErrors.map((line) => `  ${line}`),
+      ].join('\n')
+    )
+  }
 })()

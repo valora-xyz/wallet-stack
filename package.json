@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "engines": {
-    "node": "24.15.0"
+    "node": "26.14.0"
   },
   "packageManager": "yarn@1.22.22+sha512.a6b2f7906b721bba3d67d4aff083df04dad64c399707841b7acf00f6b133b7ac24255f2652fa22ae3534329dc6180534e98d17432037ff6fd140556e2bb3137e",
   "workspaces": [
@@ -83,16 +83,16 @@
     "@walletconnect/react-native-compat": "2.21.9",
     "@walletconnect/types": "2.21.9",
     "@walletconnect/utils": "2.21.9",
-    "cross-spawn": "^7.0.0",
+    "cross-spawn": "^7.1.1",
     "elliptic": "^6.6.1",
     "expo": "^54.0.33",
     "expo-build-properties": "~1.0.10",
     "expo-camera": "~17.0.10",
     "expo-image": "~3.0.11",
-    "form-data": "^3.0.4",
+    "form-data": "^3.0.5",
     "lottie-react-native": "^5.1.6",
     "mixpanel-react-native": "^3.2.1",
-    "qs": "^6.14.1",
+    "qs": "^6.16.0",
     "react": "19.1.0",
     "react-native": "0.81.5",
     "react-native-adjust": "^4.38.1",
@@ -122,8 +122,15 @@
     "react-native-sms-retriever": "^1.1.1",
     "react-native-svg": "^15.7.1",
     "react-native-video": "^6.16.1",
-    "eslint-plugin-jsx-expressions/**/minimatch": "9.0.8",
-    "undici": ">=6.24.0 <7.0.0"
+    "eslint-plugin-jsx-expressions/**/minimatch": "11.0.8",
+    "undici": ">=6.29.1 <7.0.0",
+    "@grpc/grpc-js": "~1.13.6",
+    "postcss": "^8.5.18",
+    "shell-quote": "^1.9.0",
+    "knip/js-yaml": "^4.3.2",
+    "**/viem/ws": "^8.23.0",
+    "**/ethers/ws": "^8.23.0",
+    "**/@react-navigation/*/nanoid": "^3.3.18"
   },
   "multi-release": {
     "deps": {

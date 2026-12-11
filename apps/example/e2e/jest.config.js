@@ -34,4 +34,6 @@ module.exports = {
   testTimeout: 300000,
   // prevent the e2e tests from using the __mocks__ we use for normal unit tests
   modulePathIgnorePatterns: ['<rootDir>/__mocks__'],
+  // @faker-js/faker ships ESM only, so Babel must transform it for the CommonJS Jest runtime
+  transformIgnorePatterns: ['/node_modules/(?!@faker-js/faker/)'],
 }

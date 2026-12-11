@@ -12,9 +12,12 @@ jobs:
       # `if` conditions can't directly access secrets, so we use a workaround
       # See https://docs.github.com/en/actions/security-guides/encrypted-secrets#using-encrypted-secrets-in-a-workflow
       SECRETS_AVAILABLE: ${{ secrets.SECRETS_AVAILABLE }}
-      BASH_ENV: ~/.profile
+      # Two simulators on the 3-core hosted Mac made app install and launch exceed the 300 s hook timeout
+      DETOX_WORKERS: 1
     name: iOS (${{ inputs.ios-version  }})
-    runs-on: ios-e2e-group
+    # Xcode 16.4 is the default on macos-15 and ships the iOS 18.5 simulator runtime
+    runs-on: macos-15
+    timeout-minutes: 330
     steps:
       - uses: google-github-actions/auth@v2
         if: ${{ env.SECRETS_AVAILABLE }}
@@ -37,15 +40,45 @@ jobs:
             E2E_WALLET_12_WORDS_MNEMONIC:projects/1027349420744/secrets/E2E_WALLET_12_WORDS_MNEMONIC
             E2E_ALCHEMY_API_KEY:projects/1027349420744/secrets/E2E_ALCHEMY_API_KEY
       - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_16.4.app
+      - name: Install applesimutils
+        run: |
+          brew tap wix/brew
+          brew trust --formula wix/brew/applesimutils
+          brew install applesimutils
+      - name: Print Xcode and simulators
+        run: |
+          xcodebuild -version
+          xcrun simctl list runtimes
+          xcrun simctl list devicetypes | grep 'iPhone SE'
       - uses: ./.github/actions/yarn-install
-      - name: Check E2E wallet balance
-        run: NODE_OPTIONS='--unhandled-rejections=strict' yarn ts-node ./e2e/scripts/check-e2e-wallet-balance.ts
-        working-directory: apps/example
       - name: Prebuild
         run: yarn run e2e:prebuild
         working-directory: apps/example
       - name: Create Detox Build
         run: yarn run e2e:build:ios-release
+        working-directory: apps/example
+      - name: Boot simulators
+        # One booted simulator per Detox worker, so Detox does not create and boot them itself
+        run: |
+          RUNTIME=com.apple.CoreSimulator.SimRuntime.iOS-${INPUTS_IOS_VERSION//./-}
+          DEVICE_TYPE='iPhone SE (3rd generation)'
+          list() { xcrun simctl list devices -j | jq -r --arg r "$RUNTIME" --arg n "$DEVICE_TYPE" '.devices[$r][]? | select(.name == $n) | .udid'; }
+          while [ "$(list | wc -l)" -lt "$DETOX_WORKERS" ]; do
+            xcrun simctl create "$DEVICE_TYPE" "$DEVICE_TYPE" "$RUNTIME"
+          done
+          for udid in $(list | head -n "$DETOX_WORKERS"); do
+            xcrun simctl bootstatus "$udid" -b
+            # The first app launch on a fresh simulator takes up to 13 minutes; do it here, not in a test hook
+            time xcrun simctl launch "$udid" com.apple.Preferences
+            time xcrun simctl terminate "$udid" com.apple.Preferences
+          done
+          xcrun simctl list devices booted
+        env:
+          INPUTS_IOS_VERSION: ${{ inputs.ios-version }}
+      - name: Check E2E wallet balance
+        run: NODE_OPTIONS='--unhandled-rejections=strict' yarn ts-node ./e2e/scripts/check-e2e-wallet-balance.ts
         working-directory: apps/example
       - name: Run Detox
         run: >
@@ -54,13 +87,13 @@ jobs:
           --artifacts-location e2e/artifacts
           --take-screenshots=failing
           --record-videos=failing
-          --record-logs=failing
+          --record-logs=all
           --loglevel info
           --debug-synchronization 10000
-          --maxWorkers 6
+          --maxWorkers $DETOX_WORKERS
           --retries 3
         working-directory: apps/example
-        timeout-minutes: 45
+        timeout-minutes: 240
         env:
           E2E_WALLET_CONNECT_PROJECT_ID: ${{ steps.google-secrets.outputs.E2E_WALLET_CONNECT_PROJECT_ID }}
           E2E_DEFAULT_RECIPIENT_MNEMONIC: ${{ steps.google-secrets.outputs.E2E_DEFAULT_RECIPIENT_MNEMONIC }}
@@ -80,7 +113,7 @@ jobs:
       #     check_name: iOS (${{ inputs.ios-version }}) e2e Test Report
       #     report_paths: 'e2e/test-results/junit.xml'
       - name: 'Upload iOS E2E Artifacts'
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ios-${{ inputs.ios-version }}-e2e-artifact
