@@ -40,7 +40,8 @@ $.exec(`avdmanager create avd --force --name ${emulatorName} --package "${image}
 
 // Hardware settings live in the AVD's config.ini; the <name>.ini next to it only points to the AVD.
 // Detox runs two emulators on a 4 vCPU / 16 GB runner, so each one gets 2 cores and 3 GB.
-const configIni = `${os.homedir()}/.android/avd/${emulatorName}.avd/config.ini`
+const avdHome = process.env.ANDROID_AVD_HOME ?? `${os.homedir()}/.android/avd`
+const configIni = `${avdHome}/${emulatorName}.avd/config.ini`
 const hardware: Record<string, string> = {
   'hw.cpu.ncore': '2',
   'hw.ramSize': '3072',
