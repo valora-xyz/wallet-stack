@@ -121,6 +121,9 @@ jobs:
       - name: Create Detox Build
         run: yarn run e2e:build:android-release
         working-directory: apps/example
+        env:
+          # The emulator is x86_64, so do not compile native code for the other ABIs
+          ORG_GRADLE_PROJECT_reactNativeArchitectures: x86_64
       - name: Check E2E wallet balance
         if: ${{ !inputs.build-only }}
         run: NODE_OPTIONS='--unhandled-rejections=strict' yarn ts-node ./e2e/scripts/check-e2e-wallet-balance.ts
