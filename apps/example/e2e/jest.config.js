@@ -1,7 +1,7 @@
 module.exports = {
   maxWorkers: 1,
   globalSetup: '<rootDir>/e2e/global-setup.js',
-  globalTeardown: 'detox/runners/jest/globalTeardown',
+  globalTeardown: '<rootDir>/e2e/global-teardown.js',
   setupFilesAfterEnv: ['<rootDir>/e2e/init.js'],
   testEnvironment: '<rootDir>/e2e/environment.js',
   reporters: [

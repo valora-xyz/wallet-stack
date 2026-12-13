@@ -48,10 +48,9 @@ yarn e2e:test:android-release Pin.spec.js
 
 # Running a specific test in a suite
 yarn e2e:test:android-release Pin.spec.js --testNamePattern "Then should be require PIN on app open"
-
-# Reusing an existing app install
-yarn e2e:test:android-release --reuse
 ```
+
+A run installs the app once and keeps it between spec files. A spec file starts from a fresh install only when the previous spec file did not leave the default account (`E2E_WALLET_MNEMONIC`) in the app, or when one of its tests failed. See `e2e/init.js` and `e2e/src/utils/appState.js`.
 
 ### Retries
 
