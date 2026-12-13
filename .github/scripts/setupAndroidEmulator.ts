@@ -1,4 +1,6 @@
 import { spawn, spawnSync } from 'child_process'
+import * as fs from 'fs'
+import * as os from 'os'
 import * as $ from 'shelljs'
 import yargs from 'yargs'
 
@@ -36,16 +38,36 @@ function waitUntil(description: string, command: string, timeoutSeconds: number)
 $.exec(`sdkmanager "${image}"`)
 $.exec(`avdmanager create avd --force --name ${emulatorName} --package "${image}" --device pixel`)
 
-const iniLocation = `~/.android/avd/${emulatorName}.ini`
-$.echo('hw.cpu.ncore=1').toEnd(iniLocation)
-$.echo('hw.ramSize=4096').toEnd(iniLocation)
-$.echo('hw.sdCard=yes').toEnd(iniLocation)
-$.echo('sdcard.size=1000M').toEnd(iniLocation)
+// Hardware settings live in the AVD's config.ini; the <name>.ini next to it only points to the AVD.
+// Detox runs two emulators on a 4 vCPU / 16 GB runner, so each one gets 2 cores and 3 GB.
+const avdHome = process.env.ANDROID_AVD_HOME ?? `${os.homedir()}/.android/avd`
+const configIni = `${avdHome}/${emulatorName}.avd/config.ini`
+const hardware: Record<string, string> = {
+  'hw.cpu.ncore': '2',
+  'hw.ramSize': '3072',
+  'hw.sdCard': 'yes',
+  'sdcard.size': '1000M',
+}
+const keptLines = fs
+  .readFileSync(configIni, 'utf8')
+  .split('\n')
+  .filter((line) => line && !(line.split('=')[0].trim() in hardware))
+const hardwareLines = Object.entries(hardware).map(([key, value]) => `${key}=${value}`)
+fs.writeFileSync(configIni, [...keptLines, ...hardwareLines].join('\n') + '\n')
+$.echo(`${configIni}:\n${fs.readFileSync(configIni, 'utf8')}`)
 
-const child = spawn(
-  `emulator -avd ${emulatorName} -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim`,
-  { detached: true, stdio: 'inherit', shell: true }
-)
+// By default the Wi-Fi of all emulators on the host goes through one shared netsim network. The
+// emulators of this AVD all have the same Wi-Fi MAC and IP address, so on that network one of
+// them loses its connection. Without the netsim Wi-Fi, each emulator has its own network.
+// Use the same option for each boot of the ci_boot snapshot, also in the Detox boot args.
+const emulatorOptions =
+  '-feature -WiFiPacketStream -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim'
+
+const child = spawn(`emulator -avd ${emulatorName} ${emulatorOptions}`, {
+  detached: true,
+  stdio: 'inherit',
+  shell: true,
+})
 
 $.echo(`Emulator started, pid: ${child.pid}`)
 
@@ -61,6 +83,15 @@ $.exec(
 )
 waitUntil('the TestButler service', 'adb shell ps | grep -q butler', 120)
 
+// Animations slow the slower hosted machine down and make Espresso wait for idle
+for (const setting of [
+  'window_animation_scale',
+  'transition_animation_scale',
+  'animator_duration_scale',
+]) {
+  $.exec(`adb shell settings put global ${setting} 0`)
+}
+
 $.echo('Background service running! Saving snapshot...')
 $.exec('timeout 300 adb emu avd snapshot save ci_boot')
 $.echo('Snapshot saved! Killing emulator...')
@@ -72,3 +103,41 @@ waitUntil('the emulator to leave adb', '! adb devices | grep -q emulator', 120)
 // The [q] keeps pgrep from matching the sh -c process that runs this check.
 waitUntil('the emulator process to exit', '! pgrep -f "[q]emu-system" > /dev/null', 120)
 $.echo('Emulator is off')
+
+// Start the two emulators for Detox here, so a missing network fails this step with a clear
+// message. Detox uses an emulator of the AVD that is running already.
+const logDir = 'apps/example/e2e/artifacts'
+fs.mkdirSync(logDir, { recursive: true })
+const devices = ['emulator-5554', 'emulator-5556']
+for (const device of devices) {
+  const port = device.split('-')[1]
+  spawn(
+    `emulator -avd ${emulatorName} -port ${port} -read-only -snapshot ci_boot ${emulatorOptions} > ${logDir}/${device}.log 2>&1`,
+    { detached: true, stdio: 'ignore', shell: true }
+  ).unref()
+}
+// VALIDATED: Android reached the internet with its connectivity check
+const hasNetwork = (device: string) =>
+  `adb -s ${device} shell dumpsys connectivity | grep -q "Active default network: [0-9]" && adb -s ${device} shell dumpsys connectivity | grep -q VALIDATED`
+for (const device of devices) {
+  waitUntil(
+    `${device} to boot`,
+    `[ "$(adb -s ${device} shell getprop sys.boot_completed)" = 1 ]`,
+    600
+  )
+  waitUntil(`${device} to have a network`, hasNetwork(device), 120)
+}
+// Before the fix, an emulator lost its network about 45 seconds after the boot. Check that
+// both keep it for longer than that.
+const stableSeconds = 90
+$.echo(`Checking that the emulators keep their network for ${stableSeconds}s...`)
+const stableUntil = Date.now() + stableSeconds * 1000
+while (Date.now() < stableUntil) {
+  for (const device of devices) {
+    if (spawnSync('sh', ['-c', hasNetwork(device)], { timeout: 30_000 }).status !== 0) {
+      throw new Error(`${device} lost its network. The tests need the network of both emulators.`)
+    }
+  }
+  spawnSync('sleep', ['15'])
+}
+$.echo('Both emulators have a network')

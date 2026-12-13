@@ -84,8 +84,10 @@ export default class KeyboardSpacer extends React.Component<Props> {
     const keyboardY = keyboardFrame.screenY - topSpacing
 
     // Calculate the displacement needed for the view such that it
-    // no longer overlaps with the keyboard
-    return Math.max(viewFrame.y + viewFrame.height - keyboardY, 0)
+    // no longer overlaps with the keyboard. It is never more than the keyboard
+    // height: a view below the screen (e.g. in a closed bottom sheet) would
+    // otherwise get a spacer that fills the screen once it becomes visible.
+    return Math.min(Math.max(viewFrame.y + viewFrame.height - keyboardY, 0), keyboardFrame.height)
   }
 
   updateKeyboardSpace = (event: KeyboardEvent) => {
