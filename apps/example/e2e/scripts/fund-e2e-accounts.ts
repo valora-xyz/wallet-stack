@@ -8,6 +8,7 @@ import {
   E2E_TEST_FAUCET,
   E2E_TEST_WALLET,
   E2E_TEST_WALLET_SECURE_SEND,
+  E2E_TEST_WALLET_SINGLE_VERIFIED_ADDRESS,
   provider,
   REFILL_TOKENS,
   TOKENS_BY_SYMBOL,
@@ -24,6 +25,10 @@ const MIN_WALLET_BALANCE = 20
 const FAUCET_CELO_GAS_RESERVE = 1
 // Skip tiny swaps that only burn gas
 const MIN_REBALANCE_DIFFERENCE = 2
+// The single verified wallet sends cUSD in DeepLinkSend and SelectRecipientAddress on iOS.
+// Keep it below the 10 cUSD that extract-e2e-accounts-excess.ts leaves in it.
+const SINGLE_VERIFIED_MIN_CUSD = 3
+const SINGLE_VERIFIED_CUSD_TO_SEND = 6
 
 // Mento has no CELO pools anymore (CELO/USDm and CELO/EURm are gone from the
 // broker and Mento v3 has no CELO pool), so only cUSD (USDm) and cEUR (EURm)
@@ -105,6 +110,30 @@ async function rebalanceStables(signer: Wallet, balances: Record<string, number>
       } catch (err) {
         console.log(`Failed to send ${tokenSymbol} to ${walletAddress}`, err)
         failedTransfers.push(`${AMOUNT_TO_SEND} ${tokenSymbol} to ${walletAddress}: ${err}`)
+      }
+    }
+  }
+
+  const singleVerifiedCusd = (await getCeloTokensBalance(E2E_TEST_WALLET_SINGLE_VERIFIED_ADDRESS))
+    ?.cUSD
+  if (singleVerifiedCusd !== undefined && singleVerifiedCusd < SINGLE_VERIFIED_MIN_CUSD) {
+    neededBySymbol.cUSD = (neededBySymbol.cUSD ?? 0) + SINGLE_VERIFIED_CUSD_TO_SEND
+    const transfer = `${SINGLE_VERIFIED_CUSD_TO_SEND} cUSD to ${E2E_TEST_WALLET_SINGLE_VERIFIED_ADDRESS}`
+    if (faucetBalances.cUSD < SINGLE_VERIFIED_CUSD_TO_SEND) {
+      failedTransfers.push(`${transfer}: faucet too low`)
+    } else {
+      try {
+        console.log(`Sending ${transfer}`)
+        await transferToken(
+          CUSD,
+          SINGLE_VERIFIED_CUSD_TO_SEND.toString(),
+          E2E_TEST_WALLET_SINGLE_VERIFIED_ADDRESS,
+          signer
+        )
+        faucetBalances.cUSD -= SINGLE_VERIFIED_CUSD_TO_SEND
+      } catch (err) {
+        console.log(`Failed to send ${transfer}`, err)
+        failedTransfers.push(`${transfer}: ${err}`)
       }
     }
   }
