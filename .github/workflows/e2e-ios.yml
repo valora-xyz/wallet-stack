@@ -98,22 +98,29 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Same groups as e2e-android.yml
         include:
           - group: transactions
             # These specs send transactions from the same mainnet wallet; in parallel their nonces could collide
             specs: Send DeepLinkSend WalletConnect SelectRecipientAddress
-          - group: onboarding-and-account
-            specs: NewAccountOnboarding RestoreAccountOnboarding ResetAccount Pin
-          - group: assets-and-ramps
-            specs: Assets OnRamps OffRamps
+          - group: onboarding
+            specs: NewAccountOnboarding RestoreAccountOnboarding
+          - group: pin-and-reset-account
+            specs: Pin ResetAccount
+          - group: assets
+            specs: Assets
+          - group: ramps
+            specs: OnRamps OffRamps
           - group: qr-and-home
             specs: QRScanner QRScannerAddressOnly QRScannerCeloPay HomeFeed Discover CeloPage Notifications
           - group: settings-support-and-other
             # Settings, Support and every spec that no other group lists, so new specs also run
             other-specs: >-
               Send DeepLinkSend WalletConnect SelectRecipientAddress
-              NewAccountOnboarding RestoreAccountOnboarding ResetAccount Pin
-              Assets OnRamps OffRamps
+              NewAccountOnboarding RestoreAccountOnboarding
+              Pin ResetAccount
+              Assets
+              OnRamps OffRamps
               QRScanner QRScannerAddressOnly QRScannerCeloPay HomeFeed Discover CeloPage Notifications
     env:
       # `if` conditions can't directly access secrets, so we use a workaround
