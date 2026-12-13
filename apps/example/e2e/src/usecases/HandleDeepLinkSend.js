@@ -1,5 +1,6 @@
 import jestExpect from 'expect'
 import { E2E_TEST_FAUCET } from '../../scripts/consts'
+import { navigateToHome } from '../utils/navigation'
 import { launchApp, reloadReactNative } from '../utils/retries'
 import { enterPinUiIfNecessary, waitForElementById } from '../utils/utils'
 
@@ -96,7 +97,9 @@ export default HandleDeepLinkSend = () => {
 
   describe(':ios: When Launching Deeplink - App Backgrounded', () => {
     beforeEach(async () => {
-      await reloadReactNative()
+      // Go home without a JS reload: after reloadReactNative() the app often lost its
+      // Detox connection when it went to the background
+      await navigateToHome()
       await device.sendToHome()
     })
 
