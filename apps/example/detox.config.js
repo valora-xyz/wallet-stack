@@ -11,6 +11,12 @@ module.exports = {
     },
     forwardEnv: true,
   },
+  behavior: {
+    init: {
+      // e2e/init.js reinstalls the app only when a spec file needs a fresh install
+      reinstallApp: false,
+    },
+  },
   apps: {
     'ios.release': {
       type: 'ios.app',

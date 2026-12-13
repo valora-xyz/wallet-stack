@@ -124,7 +124,17 @@ jobs:
       fail-fast: false
       matrix:
         # The specs of each group are in the "Select specs" step
-        group: [transactions, onboarding-and-account, assets-and-ramps, qr-and-home, other]
+        # Same groups as e2e-ios.yml
+        group:
+          [
+            transactions,
+            onboarding,
+            pin-and-reset-account,
+            assets,
+            ramps,
+            qr-and-home,
+            settings-support-and-other,
+          ]
     steps:
       - uses: google-github-actions/auth@v2
         if: ${{ env.SECRETS_AVAILABLE }}
@@ -184,16 +194,19 @@ jobs:
         id: specs
         # Spec groups by feature. The transactions specs send funds from the same mainnet wallet, so
         # they stay in one group: no more than two of them run at the same time, as with one job.
-        # "other" runs all specs that are in no group, so a new spec file always runs.
+        # "settings-support-and-other" runs Settings, Support and all specs that are in no group,
+        # so a new spec file always runs.
         run: |
           declare -A groups=(
             [transactions]='Send DeepLinkSend WalletConnect SelectRecipientAddress'
-            [onboarding-and-account]='NewAccountOnboarding RestoreAccountOnboarding ResetAccount Pin Settings'
-            [assets-and-ramps]='Assets OnRamps OffRamps'
-            [qr-and-home]='QRScanner QRScannerAddressOnly QRScannerCeloPay HomeFeed Discover'
+            [onboarding]='NewAccountOnboarding RestoreAccountOnboarding'
+            [pin-and-reset-account]='Pin ResetAccount'
+            [assets]='Assets'
+            [ramps]='OnRamps OffRamps'
+            [qr-and-home]='QRScanner QRScannerAddressOnly QRScannerCeloPay HomeFeed Discover CeloPage Notifications'
           )
           group='${{ matrix.group }}'
-          if [[ "$group" == other ]]; then
+          if [[ "$group" == settings-support-and-other ]]; then
             grouped=" ${groups[*]} "
             specs=$(for f in e2e/src/*.spec.js; do n=$(basename "$f" .spec.js); [[ "$grouped" == *" $n "* ]] || echo "$f"; done)
           else

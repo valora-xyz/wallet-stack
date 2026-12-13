@@ -1,5 +1,5 @@
 import { launchApp } from '../utils/retries'
-import { isElementVisible, waitForElementById, sleep } from '../utils/utils'
+import { isElementVisible, waitForElementById } from '../utils/utils'
 
 async function multiTap(testID, { numberOfTaps = 2 } = {}) {
   try {
@@ -17,7 +17,7 @@ export default onRamps = () => {
   beforeEach(async () => {
     await waitForElementById('HomeAction-Add')
     await element(by.id('HomeAction-Add')).tap()
-    await sleep(5000)
+    await waitForElementById('TokenBottomSheet')
   })
 
   afterEach(async () => {

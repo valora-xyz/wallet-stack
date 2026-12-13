@@ -1,4 +1,6 @@
 import { DEFAULT_PIN } from '../utils/consts'
+import { hasDefaultAccount, rememberDefaultAccount } from './appState'
+import { launchApp } from './retries'
 
 const { E2E_WALLET_MNEMONIC } = process.env
 
@@ -68,6 +70,25 @@ export async function isElementVisible(elementId, index) {
   }
 }
 
+/**
+ * Waits until one of the elements is visible
+ * @param {string[]} testIDs - The elements to wait for by testID, checked in this order.
+ * @param {number} [timeout=30000] - The time to wait in ms
+ * @returns {Promise<string>} The testID of the first visible element
+ */
+export async function waitForFirstVisibleElementById(testIDs, timeout = 30_000) {
+  const deadline = Date.now() + timeout
+  while (Date.now() < deadline) {
+    for (const testID of testIDs) {
+      if (await isElementVisible(testID)) {
+        return testID
+      }
+    }
+    await sleep(500)
+  }
+  throw new TimeoutError(`None of the elements ${testIDs.join(', ')} became visible`)
+}
+
 export async function waitForElementById(testID, { timeout = 10000, index = 0, tap = false } = {}) {
   try {
     const elementMatcher =
@@ -89,6 +110,18 @@ export async function quickOnboarding({
   mnemonic = process.env.E2E_WALLET_MNEMONIC,
   cloudBackupEnabled = false,
 } = {}) {
+  const isDefaultAccount = mnemonic === process.env.E2E_WALLET_MNEMONIC && !cloudBackupEnabled
+  if (isDefaultAccount && hasDefaultAccount()) {
+    // An earlier spec file restored this account, and e2e/init.js relaunched the app
+    try {
+      await waitForElementById('HomeAction-Send', { timeout: 30_000 })
+      return
+    } catch {
+      // Unexpected screen: reinstall the app and restore the account below
+      await launchApp({ delete: true })
+    }
+  }
+
   try {
     // Tap Restore Account
     await element(by.id('RestoreAccountButton')).tap()
@@ -139,30 +172,33 @@ export async function quickOnboarding({
     await waitForElementById('ImportWalletButton', {
       tap: true,
     })
-    // Wait for the wallet to restored
-    await sleep(5 * 1000)
+    // Wait for the wallet to be restored: it shows one of these screens next
+    let nextScreen = await waitForFirstVisibleElementById([
+      'ConfirmUseAccountDialog/PrimaryAction',
+      'PhoneVerificationSkipHeader',
+      'HomeAction-Send',
+    ])
 
-    try {
+    if (nextScreen === 'ConfirmUseAccountDialog/PrimaryAction') {
       // case where account not funded yet. continue with onboarding.
-      await waitForElementById('ConfirmUseAccountDialog/PrimaryAction', {
-        tap: true,
-      })
-    } catch {}
+      await element(by.id('ConfirmUseAccountDialog/PrimaryAction')).tap()
+      nextScreen = await waitForFirstVisibleElementById([
+        'PhoneVerificationSkipHeader',
+        'HomeAction-Send',
+      ])
+    }
 
     // this onboarding step is bypassed for already verified wallets
-    try {
+    if (nextScreen === 'PhoneVerificationSkipHeader') {
       // Skip Phone Verification
-      await waitForElementById('PhoneVerificationSkipHeader', {
-        tap: true,
-      })
-    } catch {
-      console.log(
-        'Error trying to skip phone verification step during onboarding, likely due to wallet already being verified'
-      )
+      await element(by.id('PhoneVerificationSkipHeader')).tap()
     }
 
     // Assert on Wallet Home Screen
     await expect(element(by.id('HomeAction-Send'))).toBeVisible()
+    if (isDefaultAccount) {
+      rememberDefaultAccount()
+    }
   } catch {} // Don't throw an error just silently continue
 }
 
