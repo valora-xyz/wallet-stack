@@ -133,7 +133,8 @@ jobs:
             pin-and-reset-account,
             assets,
             ramps,
-            qr-and-home,
+            qr-scanner,
+            home-and-discover,
             settings-support-and-other,
           ]
     steps:
@@ -205,7 +206,8 @@ jobs:
             [pin-and-reset-account]='Pin ResetAccount'
             [assets]='Assets'
             [ramps]='OnRamps OffRamps'
-            [qr-and-home]='QRScanner QRScannerAddressOnly QRScannerCeloPay HomeFeed Discover CeloPage Notifications'
+            [qr-scanner]='QRScanner QRScannerAddressOnly QRScannerCeloPay'
+            [home-and-discover]='HomeFeed Discover CeloPage Notifications'
           )
           group='${{ matrix.group }}'
           if [[ "$group" == settings-support-and-other ]]; then

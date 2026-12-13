@@ -114,8 +114,10 @@ jobs:
             specs: Assets
           - group: ramps
             specs: OnRamps OffRamps
-          - group: qr-and-home
-            specs: QRScanner QRScannerAddressOnly QRScannerCeloPay HomeFeed Discover CeloPage Notifications
+          - group: qr-scanner
+            specs: QRScanner QRScannerAddressOnly QRScannerCeloPay
+          - group: home-and-discover
+            specs: HomeFeed Discover CeloPage Notifications
           - group: settings-support-and-other
             # Settings, Support and every spec that no other group lists, so new specs also run
             other-specs: >-
