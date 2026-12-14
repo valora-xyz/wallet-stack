@@ -22,7 +22,9 @@ const execFileAsync = promisify(execFile)
 // Watches the simulator log, so it sends nothing to the app. Resolves `started` when the
 // log stream runs and `background` when the app goes to the background: Detox starts its
 // "DetoxBackground" task in the app then, and UIKit logs it.
-const watchForBackground = (timeoutMs = 15_000) => {
+// The app sends and gets nothing while it waits here, so a long timeout costs only time on
+// failure. In CI, Settings sometimes took 15 to 30 s to come to the front.
+const watchForBackground = (timeoutMs = 60_000) => {
   const stream = spawn('xcrun', [
     'simctl',
     'spawn',
@@ -68,7 +70,7 @@ const watchForBackground = (timeoutMs = 15_000) => {
 // 1. While the app is active, Detox queues the URL in the app. The app opens a queued
 //    URL only when it becomes active again.
 // 2. simctl brings Settings to the front, and the test waits until the simulator log
-//    shows that the app went to the background (no fixed wait: this took 1 to 7 s in CI).
+//    shows that the app went to the background (no fixed wait: this took 1 to 30 s in CI).
 // 3. launchApp without a URL brings the app back with simctl, which opens the queued
 //    URL. Only then does Detox talk to the app again.
 const launchDeepLinkFromBackground = async (url) => {
