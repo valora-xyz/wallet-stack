@@ -2,9 +2,10 @@ import { merge } from 'lodash'
 import { retry } from 'ts-retry-promise'
 import { forgetRestoredAccount } from './appState'
 
+export const APP_PERMISSIONS = { notifications: 'YES', contacts: 'YES', camera: 'YES' }
+
 const defaultLaunchArgs = {
   newInstance: true,
-  permissions: { notifications: 'YES', contacts: 'YES', camera: 'YES' },
   launchArgs: {
     detoxPrintBusyIdleResources: 'YES',
     // Use new tx feed from Zerion by default, disable positions
@@ -20,6 +21,9 @@ export const launchApp = async (customArgs = {}) => {
   const launchArgs = merge({}, defaultLaunchArgs, customArgs)
   if (launchArgs.delete || launchArgs.resetAppState) {
     forgetRestoredAccount()
+    // Permissions stay granted until the app is uninstalled. On iOS, setting them restarts
+    // SpringBoard and took about 35 s in CI, so set them only after an install.
+    launchArgs.permissions = merge({}, APP_PERMISSIONS, launchArgs.permissions)
   }
 
   await retry(

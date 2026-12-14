@@ -106,6 +106,10 @@ export async function waitForElementById(testID, { timeout = 10000, index = 0, t
   }
 }
 
+/**
+ * Restores the wallet, or keeps the app if an earlier spec file restored the same wallet
+ * @returns {Promise<boolean>} true if it kept the app, which e2e/init.js launched with the wallet
+ */
 export async function quickOnboarding({
   mnemonic = process.env.E2E_WALLET_MNEMONIC,
   cloudBackupEnabled = false,
@@ -115,7 +119,7 @@ export async function quickOnboarding({
     // An earlier spec file restored this account, and e2e/init.js relaunched the app
     try {
       await waitForElementById('HomeAction-Send', { timeout: 30_000 })
-      return
+      return true
     } catch {
       // Unexpected screen: reinstall the app and restore the account below
       await launchApp({ delete: true })
@@ -203,6 +207,7 @@ export async function quickOnboarding({
       rememberRestoredAccount(mnemonic)
     }
   } catch {} // Don't throw an error just silently continue
+  return false
 }
 
 /**

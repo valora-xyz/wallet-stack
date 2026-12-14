@@ -4,10 +4,13 @@ import { quickOnboarding, scrollIntoView, waitForElementById } from './utils/uti
 
 describe('Discover tab', () => {
   beforeAll(async () => {
-    await quickOnboarding()
+    const keptApp = await quickOnboarding()
     // Relaunch app to ensure dapp list loads
-    // Needed for e2e tests otherwise dapp list is not loaded on first pass
-    await launchApp()
+    // Needed for e2e tests otherwise dapp list is not loaded on first pass.
+    // A kept app was already launched with the restored wallet (e2e/init.js).
+    if (!keptApp) {
+      await launchApp()
+    }
     await waitForElementById('Tab/Discover', { tap: true })
 
     await scrollIntoView('View All', 'DiscoverScrollView')

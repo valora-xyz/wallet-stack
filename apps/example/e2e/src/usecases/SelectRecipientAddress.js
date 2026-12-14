@@ -2,7 +2,6 @@ import {
   WALLET_MULTIPLE_VERIFIED_ADDRESS,
   WALLET_MULTIPLE_VERIFIED_PHONE_NUMBER,
 } from '../utils/consts'
-import { launchApp } from '../utils/retries'
 import { getSender } from '../utils/senders'
 import { enterPinUiIfNecessary, quickOnboarding, waitForElementById } from '../utils/utils'
 
@@ -13,7 +12,9 @@ export default SelectRecipientAddress = () => {
     beforeAll(async () => {
       // The daily funding job keeps cUSD in the sending wallet. A funding transaction here would
       // send from a wallet that a spec in another group uses at the same time.
-      await launchApp({ delete: true })
+      // The earlier spec of this group (DeepLinkSend, and on Android also Send) restores the same
+      // wallet, so the app is kept. Its sends add recents that a search for this phone number
+      // does not match, so the phone number lookup result is still the only RecipientItem.
       await quickOnboarding({ mnemonic: getSender('SelectRecipientAddress').mnemonic })
     })
 
