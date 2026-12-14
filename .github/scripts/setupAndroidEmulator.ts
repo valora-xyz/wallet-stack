@@ -21,13 +21,25 @@ const argv = yargs(process.argv.slice(2))
 
 const { image, emulatorName } = argv
 
+const succeeds = (command: string) =>
+  // Each check gets its own timeout: adb can block on a device that is offline
+  spawnSync('sh', ['-c', command], { stdio: 'ignore', timeout: 30_000 }).status === 0
+
 // Polls a shell command until it exits with 0. Throws after the timeout, so a stuck
 // emulator fails the step with a clear message instead of hanging the job.
-function waitUntil(description: string, command: string, timeoutSeconds: number) {
+// Also throws when the optional alive check fails, for example when the emulator crashed.
+function waitUntil(
+  description: string,
+  command: string,
+  timeoutSeconds: number,
+  aliveCommand?: string
+) {
   $.echo(`Waiting for ${description}...`)
   const deadline = Date.now() + timeoutSeconds * 1000
-  // Each check gets its own timeout too: adb can block on a device that is offline
-  while (spawnSync('sh', ['-c', command], { stdio: 'ignore', timeout: 30_000 }).status !== 0) {
+  while (!succeeds(command)) {
+    if (aliveCommand && !succeeds(aliveCommand)) {
+      throw new Error(`The emulator exited while waiting for ${description}`)
+    }
     if (Date.now() > deadline) {
       throw new Error(`Timed out after ${timeoutSeconds}s waiting for ${description}`)
     }
@@ -109,33 +121,78 @@ $.echo('Emulator is off')
 const logDir = 'apps/example/e2e/artifacts'
 fs.mkdirSync(logDir, { recursive: true })
 const devices = ['emulator-5554', 'emulator-5556']
-for (const device of devices) {
-  const port = device.split('-')[1]
+const port = (device: string) => device.split('-')[1]
+// The [-] keeps the pattern from matching the sh -c process that runs the check
+const isRunning = (device: string) => `pgrep -f -- "[-]port ${port(device)} " > /dev/null`
+const startEmulator = (device: string, attempt: number) =>
   spawn(
-    `emulator -avd ${emulatorName} -port ${port} -read-only -snapshot ci_boot ${emulatorOptions} > ${logDir}/${device}.log 2>&1`,
+    `emulator -avd ${emulatorName} -port ${port(device)} -read-only -snapshot ci_boot ${emulatorOptions} > ${logDir}/${device}-${attempt}.log 2>&1`,
     { detached: true, stdio: 'ignore', shell: true }
   ).unref()
-}
 // VALIDATED: Android reached the internet with its connectivity check
 const hasNetwork = (device: string) =>
   `adb -s ${device} shell dumpsys connectivity | grep -q "Active default network: [0-9]" && adb -s ${device} shell dumpsys connectivity | grep -q VALIDATED`
-for (const device of devices) {
+const waitForBootAndNetwork = (device: string) => {
   waitUntil(
     `${device} to boot`,
     `[ "$(adb -s ${device} shell getprop sys.boot_completed)" = 1 ]`,
-    600
+    240,
+    isRunning(device)
   )
-  waitUntil(`${device} to have a network`, hasNetwork(device), 120)
+  waitUntil(`${device} to have a network`, hasNetwork(device), 120, isRunning(device))
 }
+
+// An emulator sometimes crashes at the start or loses its network for good. Restart such an
+// emulator once instead of failing the job. The other emulator keeps running.
+const restarted = new Set<string>()
+function restartEmulator(device: string, error: unknown) {
+  if (restarted.has(device)) {
+    throw error
+  }
+  restarted.add(device)
+  $.echo(`${device}: ${error instanceof Error ? error.message : error}. Restarting it...`)
+  succeeds(`adb -s ${device} emu kill; sleep 5; pkill -9 -f -- "[-]port ${port(device)} "`)
+  waitUntil(`${device} to exit`, `! ${isRunning(device)}`, 60)
+  startEmulator(device, 2)
+  waitForBootAndNetwork(device)
+}
+
+for (const device of devices) {
+  startEmulator(device, 1)
+}
+for (const device of devices) {
+  try {
+    waitForBootAndNetwork(device)
+  } catch (error) {
+    restartEmulator(device, error)
+  }
+}
+
 // Before the fix, an emulator lost its network about 45 seconds after the boot. Check that
-// both keep it for longer than that.
+// both keep it for longer than that. When one loses it, restart Wi-Fi first, then the
+// emulator, and check both again for the full time.
 const stableSeconds = 90
+let stableUntil = Date.now() + stableSeconds * 1000
+const giveUpAt = Date.now() + 600_000
 $.echo(`Checking that the emulators keep their network for ${stableSeconds}s...`)
-const stableUntil = Date.now() + stableSeconds * 1000
 while (Date.now() < stableUntil) {
   for (const device of devices) {
-    if (spawnSync('sh', ['-c', hasNetwork(device)], { timeout: 30_000 }).status !== 0) {
-      throw new Error(`${device} lost its network. The tests need the network of both emulators.`)
+    if (succeeds(hasNetwork(device))) {
+      continue
+    }
+    $.echo(`${device} lost its network. Restarting its Wi-Fi...`)
+    succeeds(`adb -s ${device} shell svc wifi disable; adb -s ${device} shell svc wifi enable`)
+    try {
+      waitUntil(`${device} to have a network`, hasNetwork(device), 60)
+    } catch {
+      restartEmulator(
+        device,
+        new Error(`${device} lost its network. The tests need the network of both emulators.`)
+      )
+    }
+    stableUntil = Date.now() + stableSeconds * 1000
+    if (stableUntil > giveUpAt) {
+      throw new Error('The network of the emulators did not stay up for 10 minutes')
     }
   }
   spawnSync('sleep', ['15'])

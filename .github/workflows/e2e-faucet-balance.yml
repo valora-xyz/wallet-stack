@@ -22,7 +22,7 @@ jobs:
       SECRETS_AVAILABLE: ${{ secrets.SECRETS_AVAILABLE }}
       BASH_ENV: ~/.profile
     steps:
-      - uses: google-github-actions/auth@v2
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         if: ${{ env.SECRETS_AVAILABLE }}
         with:
           project_id: celo-mobile-mainnet
@@ -30,21 +30,28 @@ jobs:
       - name: Google Secrets
         if: ${{ env.SECRETS_AVAILABLE }}
         id: google-secrets
-        uses: google-github-actions/get-secretmanager-secrets@v2.2.2
-        with:
+        # Secret Manager reads sometimes fail with ECONNRESET, so try once more
+        continue-on-error: true
+        uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 # v3.0.0
+        with: &secrets
           secrets: |-
             E2E_TEST_FAUCET_SECRET:projects/1027349420744/secrets/E2E_TEST_FAUCET_SECRET
             E2E_WALLET_SINGLE_VERIFIED_PRIVATE_KEY:projects/1027349420744/secrets/E2E_WALLET_SINGLE_VERIFIED_PRIVATE_KEY
-      - uses: actions/checkout@v4
+      - name: Google Secrets (retry)
+        id: google-secrets-retry
+        if: steps.google-secrets.outcome == 'failure'
+        uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 # v3.0.0
+        with: *secrets
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/yarn-install
       - name: Run Balance and Fund
         id: fund
         run: NODE_OPTIONS='--unhandled-rejections=strict' yarn ts-node ./apps/example/e2e/scripts/fund-e2e-accounts.ts
         env:
-          E2E_TEST_FAUCET_SECRET: ${{ steps.google-secrets.outputs.E2E_TEST_FAUCET_SECRET }}
+          E2E_TEST_FAUCET_SECRET: ${{ steps.google-secrets.outputs.E2E_TEST_FAUCET_SECRET || steps.google-secrets-retry.outputs.E2E_TEST_FAUCET_SECRET }}
       - name: Run Extract Excess
         # Independent of the fund step, so run it also when only that step failed
         if: ${{ success() || steps.fund.outcome == 'failure' }}
         run: NODE_OPTIONS='--unhandled-rejections=strict' yarn ts-node ./apps/example/e2e/scripts/extract-e2e-accounts-excess.ts
         env:
-          E2E_WALLET_SINGLE_VERIFIED_PRIVATE_KEY: ${{ steps.google-secrets.outputs.E2E_WALLET_SINGLE_VERIFIED_PRIVATE_KEY }}
+          E2E_WALLET_SINGLE_VERIFIED_PRIVATE_KEY: ${{ steps.google-secrets.outputs.E2E_WALLET_SINGLE_VERIFIED_PRIVATE_KEY || steps.google-secrets-retry.outputs.E2E_WALLET_SINGLE_VERIFIED_PRIVATE_KEY }}

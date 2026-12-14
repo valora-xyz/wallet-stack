@@ -25,14 +25,32 @@ export const launchApp = async (customArgs = {}) => {
   await retry(
     async () => {
       try {
-        await device.launchApp(launchArgs)
+        const start = Date.now()
+        await withTimeout(device.launchApp(launchArgs), LAUNCH_ATTEMPT_TIMEOUT_MS)
+        // eslint-disable-next-line no-console
+        console.log(`launchApp took ${Math.round((Date.now() - start) / 1000)} s`)
       } catch (error) {
         error.message = `Failed to launch app with error: ${error.message}`
         throw error
       }
     },
-    { retries: 5, delay: 10 * 1000, timeout: 30 * 10000 }
+    // 3 attempts fit in the 300 s Jest hook timeout
+    { retries: 2, delay: 10 * 1000, timeout: 290 * 1000 }
   )
+}
+
+// Most launches take under 60 s on CI. A hung launch otherwise blocks until the 300 s
+// Jest timeout; give up on the attempt sooner and launch again
+const LAUNCH_ATTEMPT_TIMEOUT_MS = 90 * 1000
+
+const withTimeout = (promise, ms) => {
+  let timer
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`no answer within ${ms / 1000} s`)), ms)
+  })
+  // The abandoned launch can still reject later; that must not be an unhandled rejection
+  promise.catch(() => {})
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
 }
 
 export const reloadReactNative = async () => {
