@@ -3,13 +3,12 @@ description: 'Runs setup node + cache + yarn install'
 runs:
   using: 'composite'
   steps:
-    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+    - uses: actions/setup-node@v4
       id: setup-node
       with:
         node-version-file: 'package.json'
-        # package.json pins an exact version, so do not look for a newer one
-        check-latest: false
-    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        check-latest: true
+    - uses: actions/cache@v4
       with:
         # Only the workspace folders. A pattern like */*/node_modules also matches the folders in
         # node_modules, and the archive then holds about 60k files twice.

@@ -29,17 +29,6 @@ function withWalletStackConfig(config) {
     if (moduleName === 'locales') {
       return context.resolveRequest(context, 'wallet-stack/locales', platform)
     }
-    // Resolve every viem import to its ESM build so the bundle has one viem instance.
-    // By default `require('viem')` gets the CJS build, and subpaths like `viem/actions`
-    // get it too: Metro reads their stub package.json (no "exports") and picks "main".
-    // Two instances break `instanceof` and error-shape checks across viem.
-    if (moduleName === 'viem' || moduleName.startsWith('viem/')) {
-      return context.resolveRequest(
-        { ...context, isESMImport: true, mainFields: ['module', ...context.mainFields] },
-        moduleName,
-        platform
-      )
-    }
     return (baseResolveRequest ?? context.resolveRequest)(context, moduleName, platform)
   }
 
