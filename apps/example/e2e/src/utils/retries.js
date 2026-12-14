@@ -1,6 +1,6 @@
 import { merge } from 'lodash'
 import { retry } from 'ts-retry-promise'
-import { forgetDefaultAccount } from './appState'
+import { forgetRestoredAccount } from './appState'
 
 const defaultLaunchArgs = {
   newInstance: true,
@@ -19,7 +19,7 @@ export const launchApp = async (customArgs = {}) => {
   // Deep merge customArgs into defaultLaunchArgs
   const launchArgs = merge({}, defaultLaunchArgs, customArgs)
   if (launchArgs.delete || launchArgs.resetAppState) {
-    forgetDefaultAccount()
+    forgetRestoredAccount()
   }
 
   await retry(

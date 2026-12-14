@@ -5,7 +5,7 @@ import {
   WALLET_SINGLE_VERIFIED_PHONE_NUMBER,
   WALLET_SINGLE_VERIFIED_PHONE_NUMBER_DISPLAY,
 } from '../utils/consts'
-import { launchApp } from '../utils/retries'
+import { navigateToHome } from '../utils/navigation'
 import { getSender } from '../utils/senders'
 import {
   enterPinUiIfNecessary,
@@ -25,7 +25,7 @@ export default Send = () => {
 
   describe('When multi-token send flow to address', () => {
     beforeAll(async () => {
-      await launchApp()
+      await navigateToHome()
     })
 
     it('Then should navigate to send search input from home action', async () => {
@@ -118,7 +118,7 @@ export default Send = () => {
 
   describe('When multi-token send flow to invite', () => {
     beforeAll(async () => {
-      await launchApp()
+      await navigateToHome()
     })
 
     it('Then should auto-navigate to the invite screen for an unverified phone number', async () => {
@@ -136,7 +136,7 @@ export default Send = () => {
 
   describe('When multi-token send flow to recent recipient', () => {
     beforeAll(async () => {
-      await launchApp()
+      await navigateToHome()
     })
 
     it('Then should navigate to send search input from home action', async () => {
@@ -185,10 +185,11 @@ export default Send = () => {
 
   // The identity service also returns SocialConnect (MiniPay) mappings, and this number has a
   // MiniPay wallet besides the Valora one, so the app asks which wallet to send to.
+  // The earlier sends add only address recipients to the recents, and a search for this phone
+  // number matches none of them, so this flow needs no fresh install.
   describe('When multi-token send flow to phone number with a Valora and a MiniPay address', () => {
     beforeAll(async () => {
-      await launchApp({ delete: true })
-      await quickOnboarding({ mnemonic: sender.mnemonic })
+      await navigateToHome()
     })
 
     it('Then should navigate to send search input from home action', async () => {
