@@ -112,6 +112,8 @@ describe('prepareTransactions module', () => {
           name: 'RpcRequestError',
           shortMessage: 'RPC Request failed.',
           details: 'execution reverted',
+          // The JSON-RPC error object, as viem's RpcRequestError keeps it
+          cause: { code: 3, message: 'execution reverted', data: '0x' },
         }
       ) as unknown as BaseError, // not a BaseError of this viem instance
       message: 'execution reverted',
