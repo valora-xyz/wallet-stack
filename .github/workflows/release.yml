@@ -45,10 +45,16 @@ jobs:
           credentials_json: ${{ secrets.MAINNET_SERVICE_ACCOUNT_KEY }}
       - id: google-secrets
         if: ${{ github.ref == 'refs/heads/main' }}
+        # Secret Manager reads sometimes fail with ECONNRESET, so try once more
+        continue-on-error: true
         uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 # v3.0.0
-        with:
+        with: &secrets
           secrets: |-
             SLACK_WEBHOOK_URL:celo-mobile-mainnet/SLACK_ONCALL_WEBHOOK_URL
+      - id: google-secrets-retry
+        if: steps.google-secrets.outcome == 'failure'
+        uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 # v3.0.0
+        with: *secrets
       - uses: ./.github/actions/yarn-install
       - name: Publish to NPM
         run: |
@@ -76,4 +82,4 @@ jobs:
           mention_groups: 'S0277QUM4KB'
           mention_groups_when: 'failure'
         env:
-          SLACK_WEBHOOK_URL: ${{ steps.google-secrets.outputs.SLACK_WEBHOOK_URL }}
+          SLACK_WEBHOOK_URL: ${{ steps.google-secrets.outputs.SLACK_WEBHOOK_URL || steps.google-secrets-retry.outputs.SLACK_WEBHOOK_URL }}
