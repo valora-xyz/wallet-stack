@@ -6,6 +6,7 @@ import {
   WALLET_SINGLE_VERIFIED_PHONE_NUMBER_DISPLAY,
 } from '../utils/consts'
 import { launchApp } from '../utils/retries'
+import { getSender } from '../utils/senders'
 import {
   enterPinUiIfNecessary,
   getDisplayAddress,
@@ -16,8 +17,10 @@ import {
 
 export default Send = () => {
   const recipientAddressDisplay = getDisplayAddress(DEFAULT_RECIPIENT_ADDRESS)
+  let sender
   beforeAll(async () => {
-    await quickOnboarding()
+    sender = getSender('Send')
+    await quickOnboarding({ mnemonic: sender.mnemonic })
   })
 
   describe('When multi-token send flow to address', () => {
@@ -185,7 +188,7 @@ export default Send = () => {
   describe('When multi-token send flow to phone number with a Valora and a MiniPay address', () => {
     beforeAll(async () => {
       await launchApp({ delete: true })
-      await quickOnboarding()
+      await quickOnboarding({ mnemonic: sender.mnemonic })
     })
 
     it('Then should navigate to send search input from home action', async () => {

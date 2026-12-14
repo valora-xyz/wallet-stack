@@ -10,15 +10,14 @@ import {
 } from 'viem'
 import { parseTransaction } from 'viem/celo'
 import { celo } from 'viem/chains'
-import WALLET_ADDRESS from '../utils/consts'
 import { formatUri, utf8ToHex } from '../utils/encoding'
 import { launchApp } from '../utils/retries'
+import { getSender } from '../utils/senders'
 import { enterPinUiIfNecessary, waitForElementById, sleep } from '../utils/utils'
 
 import jestExpect from 'expect'
 
 const dappName = 'WalletConnectV2 E2E'
-const walletAddress = (WALLET_ADDRESS || '0xebf95355cc5ea643179a02337f3f943fd8dd2bcb').toLowerCase()
 
 const client = createPublicClient({
   chain: celo,
@@ -75,10 +74,13 @@ const verifySuccessfulTransaction = async (title = 'Confirm transaction', tx) =>
 }
 
 export default WalletConnect = () => {
-  let walletConnectClient, pairingUrl, core
+  let walletConnectClient, pairingUrl, core, walletAddress
   let intervalsToClear = []
 
   beforeAll(async () => {
+    // The wallet that WalletConnect.spec.js restores
+    walletAddress = getSender('WalletConnect').address.toLowerCase()
+
     // @walletconnect/heartbeat keeps a setInterval running, which causes jest to hang, unable to shut down cleanly
     // https://github.com/WalletConnect/walletconnect-utils/blob/4484e47f24a5a82078c27a0cf0185db921cf60d7/misc/heartbeat/src/heartbeat.ts#L47
     // As a workaround, since no reference to the interval is kept, we capture them

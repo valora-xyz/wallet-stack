@@ -98,11 +98,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Same groups as e2e-android.yml
+        # Same groups as e2e-android.yml, except the specs that send mainnet transactions.
+        # Each of these groups sends from wallets that no other group uses on iOS or Android,
+        # see e2e/src/utils/senders.js. In one group the specs run one after the other.
         include:
-          - group: transactions
-            # These specs send transactions from the same mainnet wallet; in parallel their nonces could collide
-            specs: Send DeepLinkSend WalletConnect SelectRecipientAddress
+          - group: send-and-walletconnect
+            specs: Send WalletConnect
+          - group: deep-link-send-and-recipient-address
+            specs: DeepLinkSend SelectRecipientAddress
           - group: onboarding
             specs: NewAccountOnboarding RestoreAccountOnboarding
           - group: pin-and-reset-account
@@ -111,8 +114,10 @@ jobs:
             specs: Assets
           - group: ramps
             specs: OnRamps OffRamps
-          - group: qr-and-home
-            specs: QRScanner QRScannerAddressOnly QRScannerCeloPay HomeFeed Discover CeloPage Notifications
+          - group: qr-scanner
+            specs: QRScanner QRScannerAddressOnly QRScannerCeloPay
+          - group: home-and-discover
+            specs: HomeFeed Discover CeloPage Notifications
           - group: settings-support-and-other
             # Settings, Support and every spec that no other group lists, so new specs also run
             other-specs: >-
