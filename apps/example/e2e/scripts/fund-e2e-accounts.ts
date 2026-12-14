@@ -8,6 +8,7 @@ import {
   E2E_TEST_FAUCET,
   E2E_TEST_WALLET,
   E2E_TEST_WALLET_SECURE_SEND,
+  E2E_TEST_WALLET_SINGLE_VERIFIED_ADDRESS,
   provider,
   REFILL_TOKENS,
   TOKENS_BY_SYMBOL,
@@ -24,6 +25,14 @@ const MIN_WALLET_BALANCE = 20
 const FAUCET_CELO_GAS_RESERVE = 1
 // Skip tiny swaps that only burn gas
 const MIN_REBALANCE_DIFFERENCE = 2
+// The single verified wallet sends cUSD in DeepLinkSend and SelectRecipientAddress on iOS. It
+// needs some CELO too: the app estimates gas with CELO fees first, and the node rejects that
+// estimate when the CELO balance is too low. Keep it below the 10 of each token that
+// extract-e2e-accounts-excess.ts leaves in it. Balances are rounded down to whole tokens.
+const SINGLE_VERIFIED_REFILLS = [
+  { symbol: 'cUSD', minBalance: 3, amount: 6 },
+  { symbol: 'CELO', minBalance: 1, amount: 1 },
+]
 
 // Mento has no CELO pools anymore (CELO/USDm and CELO/EURm are gone from the
 // broker and Mento v3 has no CELO pool), so only cUSD (USDm) and cEUR (EURm)
@@ -106,6 +115,34 @@ async function rebalanceStables(signer: Wallet, balances: Record<string, number>
         console.log(`Failed to send ${tokenSymbol} to ${walletAddress}`, err)
         failedTransfers.push(`${AMOUNT_TO_SEND} ${tokenSymbol} to ${walletAddress}: ${err}`)
       }
+    }
+  }
+
+  const singleVerifiedBalances =
+    (await getCeloTokensBalance(E2E_TEST_WALLET_SINGLE_VERIFIED_ADDRESS)) ?? {}
+  for (const { symbol, minBalance, amount } of SINGLE_VERIFIED_REFILLS) {
+    if (!(singleVerifiedBalances[symbol] < minBalance)) {
+      continue
+    }
+    neededBySymbol[symbol] = (neededBySymbol[symbol] ?? 0) + amount
+    const transfer = `${amount} ${symbol} to ${E2E_TEST_WALLET_SINGLE_VERIFIED_ADDRESS}`
+    const reserve = symbol === 'CELO' ? FAUCET_CELO_GAS_RESERVE : 0
+    if (faucetBalances[symbol] - reserve < amount) {
+      failedTransfers.push(`${transfer}: faucet too low`)
+      continue
+    }
+    try {
+      console.log(`Sending ${transfer}`)
+      await transferToken(
+        TOKENS_BY_SYMBOL[symbol],
+        amount.toString(),
+        E2E_TEST_WALLET_SINGLE_VERIFIED_ADDRESS,
+        signer
+      )
+      faucetBalances[symbol] -= amount
+    } catch (err) {
+      console.log(`Failed to send ${transfer}`, err)
+      failedTransfers.push(`${transfer}: ${err}`)
     }
   }
   console.log('Finished funding wallets.')

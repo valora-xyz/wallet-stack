@@ -1,10 +1,11 @@
 import HandleDeepLinkSend from './usecases/HandleDeepLinkSend'
+import { getSender } from './utils/senders'
 import { quickOnboarding } from './utils/utils'
 
 describe('Given', () => {
   beforeAll(async () => {
     // Clear redux store ?
-    await quickOnboarding()
+    await quickOnboarding({ mnemonic: getSender('DeepLinkSend').mnemonic })
   })
   // The behavior for this case is not really specified yet
   // we kind of know what we want to happen but the code is not there yet

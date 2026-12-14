@@ -173,15 +173,17 @@ jobs:
       fail-fast: false
       matrix:
         # The specs of each group are in the "Select specs" step
-        # Same groups as e2e-ios.yml
+        # Same groups as e2e-ios.yml, except the specs that send mainnet transactions
         group:
           [
-            transactions,
+            send-deep-link-and-recipient-address,
+            walletconnect,
             onboarding,
             pin-and-reset-account,
             assets,
             ramps,
-            qr-and-home,
+            qr-scanner,
+            home-and-discover,
             settings-support-and-other,
           ]
     steps:
@@ -241,18 +243,20 @@ jobs:
           path: apps/example/android/app/build/outputs/apk
       - name: Select specs
         id: specs
-        # Spec groups by feature. The transactions specs send funds from the same mainnet wallet, so
-        # they stay in one group: no more than two of them run at the same time, as with one job.
+        # Spec groups by feature. Each group with specs that send mainnet transactions sends from
+        # wallets that no other group uses on Android or iOS, see e2e/src/utils/senders.js.
         # "settings-support-and-other" runs Settings, Support and all specs that are in no group,
         # so a new spec file always runs.
         run: |
           declare -A groups=(
-            [transactions]='Send DeepLinkSend WalletConnect SelectRecipientAddress'
+            [send-deep-link-and-recipient-address]='Send DeepLinkSend SelectRecipientAddress'
+            [walletconnect]='WalletConnect'
             [onboarding]='NewAccountOnboarding RestoreAccountOnboarding'
             [pin-and-reset-account]='Pin ResetAccount'
             [assets]='Assets'
             [ramps]='OnRamps OffRamps'
-            [qr-and-home]='QRScanner QRScannerAddressOnly QRScannerCeloPay HomeFeed Discover CeloPage Notifications'
+            [qr-scanner]='QRScanner QRScannerAddressOnly QRScannerCeloPay'
+            [home-and-discover]='HomeFeed Discover CeloPage Notifications'
           )
           group='${{ matrix.group }}'
           if [[ "$group" == settings-support-and-other ]]; then
@@ -265,6 +269,12 @@ jobs:
           # With no spec arguments Detox would run all the specs
           [[ -n "$specs" ]]
           echo "list=$(echo $specs)" >> $GITHUB_OUTPUT
+          # These specs send from the same wallet, so they run one at a time on one emulator
+          if [[ "$group" == send-deep-link-and-recipient-address ]]; then
+            echo "workers=1" >> $GITHUB_OUTPUT
+          else
+            echo "workers=2" >> $GITHUB_OUTPUT
+          fi
         working-directory: apps/example
       - name: Check E2E wallet balance
         run: NODE_OPTIONS='--unhandled-rejections=strict' yarn ts-node ./e2e/scripts/check-e2e-wallet-balance.ts
@@ -299,7 +309,7 @@ jobs:
           --record-logs=failing
           --loglevel info
           --debug-synchronization 10000
-          --maxWorkers 2
+          --maxWorkers ${{ steps.specs.outputs.workers }}
           --headless
           --retries 3
           --device-boot-args="-snapshot ci_boot -feature -WiFiPacketStream"

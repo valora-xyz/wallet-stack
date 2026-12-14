@@ -11,7 +11,10 @@ const deepLinks = {
 
 // Helper functions
 const launchDeepLink = async ({ url, newInstance = true }) => {
-  await device.terminateApp()
+  // With newInstance: true, launchApp terminates the app itself
+  if (!newInstance) {
+    await device.terminateApp()
+  }
   await launchApp({
     url,
     newInstance,
@@ -30,7 +33,8 @@ const getCryptoSymbol = async () => {
 }
 
 const openDeepLink = async (payUrl) => {
-  await reloadReactNative()
+  // Back to the home screen, as a JS reload did, but faster
+  await navigateToHome()
   await device.openURL({ url: payUrl })
 }
 
