@@ -100,6 +100,26 @@ describe('prepareTransactions module', () => {
     }),
     {}
   )
+  // In the app bundle the transport's RPC error can come from another viem module instance, so viem
+  // does not see it as a BaseError and copies its whole message into `details`
+  const mockForeignBareRevertError = new EstimateGasExecutionError(
+    new ExecutionRevertedError({
+      cause: Object.assign(
+        new Error(
+          'RPC Request failed.\n\nURL: https://forno.celo.org\n\nDetails: execution reverted\nVersion: viem@2.38.2'
+        ),
+        {
+          name: 'RpcRequestError',
+          shortMessage: 'RPC Request failed.',
+          details: 'execution reverted',
+          // The JSON-RPC error object, as viem's RpcRequestError keeps it
+          cause: { code: 3, message: 'execution reverted', data: '0x' },
+        }
+      ) as unknown as BaseError, // not a BaseError of this viem instance
+      message: 'execution reverted',
+    }),
+    {}
+  )
   const mockRevertWithReasonError = new EstimateGasExecutionError(
     new ExecutionRevertedError({
       cause: new BaseError('test mock', { details: 'execution reverted: some other reason' }),
@@ -1005,6 +1025,28 @@ describe('prepareTransactions module', () => {
         to: '0x456',
         data: '0xdata',
         feeCurrency: '0xabc',
+        account: '0x123',
+      })
+    })
+    it('returns null if the bare revert comes from another viem instance and the estimate without fee fields succeeds', async () => {
+      mocked(estimateGas)
+        .mockRejectedValueOnce(mockForeignBareRevertError)
+        .mockResolvedValueOnce(BigInt(123))
+      const baseTransaction: TransactionRequest = { from: '0x123', to: '0x456', data: '0xdata' }
+      const estimateTransactionOutput = await tryEstimateTransaction({
+        client: mockPublicClient,
+        baseTransaction,
+        maxFeePerGas: BigInt(456),
+        feeCurrencySymbol: 'CELO',
+        maxPriorityFeePerGas: BigInt(789),
+        baseFeePerGas: BigInt(200),
+      })
+      expect(estimateTransactionOutput).toEqual(null)
+      expect(estimateGas).toHaveBeenCalledTimes(2)
+      expect(estimateGas).toHaveBeenLastCalledWith(mockPublicClient, {
+        from: '0x123',
+        to: '0x456',
+        data: '0xdata',
         account: '0x123',
       })
     })
