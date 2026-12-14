@@ -10,15 +10,26 @@ const deepLinks = {
 }
 
 // Helper functions
-const launchDeepLink = async ({ url, newInstance = true }) => {
-  // With newInstance: true, launchApp terminates the app itself
-  if (!newInstance) {
-    await device.terminateApp()
+// Cold start: launchApp terminates the app first
+const launchDeepLink = async ({ url }) => {
+  await launchApp({ url })
+}
+
+// Opens the URL in the running app while it is in the background, as when the
+// user taps a link from another app. Synchronization stays off while the app is in
+// the background: there Detox can only answer once the app is idle, which often
+// takes longer than the ~30s iOS allows before it suspends the app and drops the
+// Detox connection.
+const launchDeepLinkFromBackground = async (url) => {
+  await navigateToHome()
+  await device.disableSynchronization()
+  try {
+    await device.sendToHome()
+    // Detox queues the URL in the running app and opens it when the app is active again
+    await device.launchApp({ newInstance: false, url })
+  } finally {
+    await device.enableSynchronization()
   }
-  await launchApp({
-    url,
-    newInstance,
-  })
 }
 /**
  * Returns the crypto symbol from the SendAmount element
@@ -100,16 +111,9 @@ export default HandleDeepLinkSend = () => {
   })
 
   describe(':ios: When Launching Deeplink - App Backgrounded', () => {
-    beforeEach(async () => {
-      // Go home without a JS reload: after reloadReactNative() the app often lost its
-      // Detox connection when it went to the background
-      await navigateToHome()
-      await device.sendToHome()
-    })
-
     it('Then should handle deeplink with all attributes', async () => {
       const deepLinksWithAll = `celo://wallet/pay?address=${E2E_TEST_FAUCET}&amount=0.01&currencyCode=USD&token=cUSD&displayName=TestFaucet`
-      await launchDeepLink({ url: deepLinksWithAll, newInstance: false })
+      await launchDeepLinkFromBackground(deepLinksWithAll)
 
       const cryptoSymbol = await getCryptoSymbol()
       jestExpect(cryptoSymbol).toBe('cUSD')
@@ -134,7 +138,7 @@ export default HandleDeepLinkSend = () => {
     })
 
     it('Then should error if no address provided', async () => {
-      await launchDeepLink({ url: deepLinks.withoutAddress, newInstance: false })
+      await launchDeepLinkFromBackground(deepLinks.withoutAddress)
       await expect(element(by.id('SendConfirmationToken/PrimaryValue'))).not.toBeVisible()
     })
   })
