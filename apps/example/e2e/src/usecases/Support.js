@@ -3,7 +3,8 @@ import { waitForElementById, sleep } from '../utils/utils'
 
 export default Support = () => {
   beforeEach(async () => {
-    await launchApp({ newInstance: false })
+    // Start each test from the home screen of a new app process
+    await launchApp()
   })
 
   if (device.getPlatform() === 'ios') {
