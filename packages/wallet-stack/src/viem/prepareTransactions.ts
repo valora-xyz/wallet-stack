@@ -283,12 +283,15 @@ export async function tryEstimateTransaction({
     // A revert with no reason can also mean the node capped gas at what the fee balance pays for
     // (op-geth and reth do this). Nodes only apply that cap when a fee cap is set, so estimate
     // again without fee fields: if that passes, this fee currency cannot pay; else it is a real revert.
+    // Read the node message from the innermost error: when the RPC error comes from another viem
+    // module instance, viem puts that error's whole message in the outer `details`.
     if (
       e instanceof Error &&
       e.name === 'EstimateGasExecutionError' &&
       e.cause instanceof Error &&
       e.cause.name === 'ExecutionRevertedError' &&
-      (e.cause as ExecutionRevertedError).details === 'execution reverted'
+      ((e.cause as ExecutionRevertedError).walk() as { details?: string }).details ===
+        'execution reverted'
     ) {
       const probeSucceeded = await estimateGas(client, {
         ...(tx as any),
