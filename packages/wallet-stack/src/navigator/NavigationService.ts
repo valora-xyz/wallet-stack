@@ -123,6 +123,13 @@ export const navigateClearingStack: SafeNavigate = (...args) => {
     .then(() => {
       Logger.debug(`${TAG}@navigateClearingStack`, `Dispatch ${routeName}`)
 
+      // The reset below only reaches the main stack. Bottom sheets live in the root navigator
+      // above it, so close them first, or they stay open on top of the new screen.
+      const rootState = navigationRef.current?.getRootState()
+      if (rootState && rootState.routes.length > 1) {
+        navigationRef.current?.dispatch({ ...StackActions.popToTop(), target: rootState.key })
+      }
+
       navigationRef.current?.dispatch(
         CommonActions.reset({
           index: 0,
