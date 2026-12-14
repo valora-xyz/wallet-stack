@@ -47,7 +47,22 @@ function waitUntil(
   }
 }
 
-$.exec(`sdkmanager "${image}"`)
+// The SDK download sometimes breaks off ("Error on ZipFile unknown archive"); try again
+function sdkmanagerWithRetry(packageName: string, attempts = 3) {
+  for (let attempt = 1; ; attempt++) {
+    const result = $.exec(`sdkmanager "${packageName}"`, { fatal: false })
+    if (result.code === 0 && !result.stderr.includes('An error occurred')) {
+      return
+    }
+    if (attempt >= attempts) {
+      throw new Error(`sdkmanager failed ${attempts} times for ${packageName}`)
+    }
+    $.echo(`sdkmanager failed (attempt ${attempt} of ${attempts}), trying again`)
+    spawnSync('sleep', ['10'])
+  }
+}
+
+sdkmanagerWithRetry(image)
 $.exec(`avdmanager create avd --force --name ${emulatorName} --package "${image}" --device pixel`)
 
 // Hardware settings live in the AVD's config.ini; the <name>.ini next to it only points to the AVD.

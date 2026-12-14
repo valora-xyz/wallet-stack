@@ -1,6 +1,6 @@
 import { navigateToHome } from '../utils/navigation'
 import { launchApp } from '../utils/retries'
-import { waitForElementById } from '../utils/utils'
+import { isElementVisible, waitForElementById } from '../utils/utils'
 
 export default offRamps = () => {
   beforeAll(async () => {
@@ -16,7 +16,13 @@ export default offRamps = () => {
 
   describe('When on Withdraw & Spend', () => {
     it('Then should have support link', async () => {
-      await element(by.id('FiatExchange/scrollView')).scrollTo('bottom')
+      // The content usually fits the screen. On iOS, scrollTo('bottom') on a view that
+      // cannot scroll can leave the Detox action waiting forever, so scroll a fixed
+      // distance and only when the link is not visible yet
+      await waitForElementById('FiatExchange/scrollView')
+      if (!(await isElementVisible('otherFundingOptions'))) {
+        await element(by.id('FiatExchange/scrollView')).scroll(400, 'down')
+      }
       await waitForElementById('otherFundingOptions')
     })
 
