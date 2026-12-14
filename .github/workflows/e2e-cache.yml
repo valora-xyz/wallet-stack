@@ -1,0 +1,26 @@
+name: E2E - cache
+on:
+  # Pull requests can only restore caches from main, so main fills the caches of the e2e build jobs:
+  # the native app build of each platform and the Gradle cache. A build runs only when a cache key is new.
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Android
+    uses: ./.github/workflows/e2e-android.yml
+    with:
+      android-api-level: 34
+      build-only: true
+  ios:
+    name: iOS
+    uses: ./.github/workflows/e2e-ios.yml
+    with:
+      ios-version: '18.5'
+      build-only: true

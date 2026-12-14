@@ -5,6 +5,11 @@ on:
       ios-version:
         required: true
         type: string
+      build-only:
+        # Stop after the app build. Used to fill the caches without running the tests.
+        required: false
+        type: boolean
+        default: false
 
 env:
   # Xcode 16.4 is the default on macos-15 and ships the iOS 18.5 simulator runtime
@@ -25,7 +30,40 @@ jobs:
       - uses: actions/checkout@v4
       - name: Select Xcode
         run: sudo xcode-select -s "$XCODE_PATH"
+      - uses: ./.github/actions/yarn-install
+      - name: Native fingerprint
+        # Changes when the native code changes: native dirs of the autolinked modules, config
+        # plugins, app config. Computed before the prebuild, with the same environment.
+        id: fingerprint
+        run: echo "hash=$(npx @expo/fingerprint fingerprint:generate --platform ios | jq -r .hash)" >> "$GITHUB_OUTPUT"
+        working-directory: apps/example
+        env:
+          EXPO_PUBLIC_WALLET_STACK_E2E: true
+      # The native build of the app for this fingerprint. Also keyed on the build commands
+      # (this file, detox.config.js) and on patches, which the fingerprint does not see.
+      - uses: actions/cache/restore@v4
+        id: app-cache
+        with:
+          path: |
+            apps/example/ios/build/Build/Products/Release-iphonesimulator/wallet.app
+            apps/example/ios/Pods/hermes-engine/destroot/bin/hermesc
+          key: ios-app-${{ runner.arch }}-xcode-16.4-${{ steps.fingerprint.outputs.hash }}-${{ hashFiles('.github/workflows/e2e-ios.yml', 'apps/example/detox.config.js', 'patches/**') }}
+      - name: Reuse native build
+        # Only the JavaScript changed: bundle it into the cached app. On any error, do the full build.
+        id: reuse
+        if: steps.app-cache.outputs.cache-hit == 'true' && !inputs.build-only
+        continue-on-error: true
+        run: .github/scripts/e2e-reuse-ios-app.sh
+        env:
+          EXPO_PUBLIC_WALLET_STACK_E2E: true
+      - name: Check full build
+        id: full
+        run: echo "build=$BUILD" >> "$GITHUB_OUTPUT"
+        env:
+          # A build-only run has nothing to add when the app for this fingerprint is in the cache
+          BUILD: ${{ steps.reuse.outcome != 'success' && !(inputs.build-only && steps.app-cache.outputs.cache-hit == 'true') }}
       - name: Set up ccache
+        if: steps.full.outputs.build == 'true'
         run: |
           brew install ccache
           # Settings from the React Native ccache guide; the config file also reaches the compiler under Xcode
@@ -41,6 +79,7 @@ jobs:
           CLANG_ENABLE_EXPLICIT_MODULES = NO
           EOF
       - name: Set cache keys
+        if: steps.full.outputs.build == 'true'
         # One cache entry per dependency set
         run: |
           echo "CCACHE_KEY=ios-ccache-$RUNNER_ARCH-xcode-16.4-$DEPENDENCIES" >> "$GITHUB_ENV"
@@ -48,22 +87,25 @@ jobs:
         env:
           DEPENDENCIES: ${{ hashFiles('yarn.lock', 'patches/*.patch') }}
       - uses: actions/cache/restore@v4
+        if: steps.full.outputs.build == 'true'
         id: ccache
         with:
           path: ~/Library/Caches/ccache
           key: ${{ env.CCACHE_KEY }}
           restore-keys: ios-ccache-${{ runner.arch }}-xcode-16.4-
       - uses: actions/cache/restore@v4
+        if: steps.full.outputs.build == 'true'
         id: pods
         with:
           path: ~/Library/Caches/CocoaPods
           key: ${{ env.PODS_KEY }}
           restore-keys: ios-pods-
-      - uses: ./.github/actions/yarn-install
       - name: Prebuild
+        if: steps.full.outputs.build == 'true'
         run: yarn run e2e:prebuild
         working-directory: apps/example
       - name: Create Detox Build
+        if: steps.full.outputs.build == 'true'
         run: |
           ccache --zero-stats
           yarn run e2e:build:ios-release
@@ -71,25 +113,36 @@ jobs:
         working-directory: apps/example
       # Caches saved on other refs are not visible to pull requests, so only main saves
       - uses: actions/cache/save@v4
-        if: github.ref == 'refs/heads/main' && steps.ccache.outputs.cache-hit != 'true'
+        if: steps.full.outputs.build == 'true' && github.ref == 'refs/heads/main' && steps.ccache.outputs.cache-hit != 'true'
         with:
           path: ~/Library/Caches/ccache
           key: ${{ env.CCACHE_KEY }}
       - uses: actions/cache/save@v4
-        if: github.ref == 'refs/heads/main' && steps.pods.outputs.cache-hit != 'true'
+        if: steps.full.outputs.build == 'true' && github.ref == 'refs/heads/main' && steps.pods.outputs.cache-hit != 'true'
         with:
           path: ~/Library/Caches/CocoaPods
           key: ${{ env.PODS_KEY }}
+      # Main fills this cache for all pull requests. A pull request also saves its own entry, for its next runs.
+      - uses: actions/cache/save@v4
+        if: steps.full.outputs.build == 'true' && steps.app-cache.outputs.cache-hit != 'true' && github.event_name != 'merge_group'
+        with:
+          path: |
+            apps/example/ios/build/Build/Products/Release-iphonesimulator/wallet.app
+            apps/example/ios/Pods/hermes-engine/destroot/bin/hermesc
+          key: ${{ steps.app-cache.outputs.cache-primary-key }}
       - name: Pack app
+        if: ${{ !inputs.build-only }}
         # tar keeps the file modes that the artifact zip drops
         run: tar -czf "$RUNNER_TEMP/app.tgz" -C apps/example/ios/build/Build/Products Release-iphonesimulator/wallet.app
       - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.build-only }}
         with:
           name: ${{ env.APP_ARTIFACT }}
           path: ${{ runner.temp }}/app.tgz
           retention-days: 3
 
   test:
+    if: ${{ !inputs.build-only }}
     # One simulator per runner: two simulators overloaded the 3-core hosted Mac
     name: iOS test (${{ inputs.ios-version }}, ${{ matrix.group }})
     # Starts together with the build: the simulator warm-up and setup run while the app builds
@@ -274,7 +327,8 @@ jobs:
       - name: Check build and tests
         run: |
           echo "build: $BUILD, test: $TEST"
-          [ "$BUILD" = success ] && [ "$TEST" = success ]
+          [ "$BUILD" = success ] && { [ "$TEST" = success ] || { [ "$BUILD_ONLY" = true ] && [ "$TEST" = skipped ]; }; }
         env:
           BUILD: ${{ needs.build.result }}
           TEST: ${{ needs.test.result }}
+          BUILD_ONLY: ${{ inputs.build-only }}
