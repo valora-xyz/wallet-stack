@@ -99,12 +99,19 @@ export default NewAccountOnboarding = () => {
     for (const word of testRecoveryPhrase.split(' ')) {
       await element(by.id(`backupQuiz/${word}`)).tap()
     }
-    await element(by.id('QuizSubmit')).tap()
+    // The backup complete screen goes to Home after 2 seconds. With synchronization, Detox can
+    // wait for the app to be idle until that screen is gone, so poll for it without synchronization.
+    await device.disableSynchronization()
+    try {
+      await element(by.id('QuizSubmit')).tap()
 
-    // Backup complete screen is served
-    await waitFor(element(by.id('BackupComplete')))
-      .toBeVisible()
-      .withTimeout(10 * 1000)
+      // Backup complete screen is served
+      await waitFor(element(by.id('BackupComplete')))
+        .toBeVisible()
+        .withTimeout(10 * 1000)
+    } finally {
+      await device.enableSynchronization()
+    }
 
     // Navigated to Home screen
     await waitFor(element(by.id('HomeAction-Send')))
