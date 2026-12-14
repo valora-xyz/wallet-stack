@@ -159,7 +159,7 @@ jobs:
           retention-days: 1
 
   test:
-    needs: build
+    # Starts together with the build: the emulator and the setup run while the app builds
     if: ${{ !inputs.build-only }}
     env:
       # `if` conditions can't directly access secrets, so we use a workaround
@@ -236,6 +236,20 @@ jobs:
           yarn ts-node ./.github/scripts/setupAndroidEmulator.ts
           --image "system-images;android-${{ inputs.android-api-level }};default;x86_64"
           --emulatorName Pixel_API_${{ inputs.android-api-level }}_AOSP_x86_64
+      - name: Wait for the app build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_JOB: Android build (SDK ${{ inputs.android-api-level }})
+        run: |
+          while :; do
+            build=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" \
+              --jq '.jobs[] | select(.name | endswith(env.BUILD_JOB)) | "\(.status) \(.conclusion)"')
+            case "$build" in
+              'completed success') break ;;
+              completed*) echo "The app build did not succeed: $build"; exit 1 ;;
+            esac
+            sleep 30
+          done
       - name: Download the app
         uses: actions/download-artifact@v4
         with:
@@ -299,13 +313,15 @@ jobs:
             done' > e2e/artifacts/emulator-network.log 2>&1 &
         working-directory: apps/example
       - name: Run Detox
+        # Videos only in a re-run with debug logging: Detox records every test and drops the videos
+        # of the tests that pass, which takes CPU from the emulators
         run: >
           yarn detox test
           --device-name Pixel_API_${{ inputs.android-api-level }}_AOSP_x86_64
           --configuration android.release
           --artifacts-location e2e/artifacts
           --take-screenshots=failing
-          --record-videos=failing
+          --record-videos=${{ runner.debug == '1' && 'failing' || 'none' }}
           --record-logs=failing
           --loglevel info
           --debug-synchronization 10000

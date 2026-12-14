@@ -221,10 +221,16 @@ jobs:
             E2E_ALCHEMY_API_KEY:projects/1027349420744/secrets/E2E_ALCHEMY_API_KEY
       - uses: actions/checkout@v4
       - name: Install applesimutils
+        # The binary from the Homebrew bottle, pinned by checksum. brew tap and brew install took 1 to 3 min.
         run: |
-          brew tap wix/brew
-          brew trust --formula wix/brew/applesimutils
-          brew install applesimutils
+          curl -sSfL -o "$RUNNER_TEMP/applesimutils.tar.gz" \
+            "https://github.com/wix/AppleSimulatorUtils/releases/download/$VERSION/applesimutils-$VERSION.arm64_big_sur.bottle.tar.gz"
+          echo "$SHA256  $RUNNER_TEMP/applesimutils.tar.gz" | shasum -a 256 -c -
+          tar -xzf "$RUNNER_TEMP/applesimutils.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/applesimutils/$VERSION/bin" >> "$GITHUB_PATH"
+        env:
+          VERSION: 0.9.12
+          SHA256: 3373d85ea6051e77865b0a22960eb0b5d63f3126c7c99232d0b6b9c83ee2c133
       - uses: ./.github/actions/yarn-install
       - name: Build Detox framework cache
         # The Detox postinstall script builds it, but it does not run when node_modules comes from the cache
@@ -262,6 +268,8 @@ jobs:
         run: NODE_OPTIONS='--unhandled-rejections=strict' yarn ts-node ./e2e/scripts/check-e2e-wallet-balance.ts
         working-directory: apps/example
       - name: Run Detox
+        # Videos only in a re-run with debug logging: Detox records every test and drops the videos
+        # of the tests that pass, which takes CPU from the simulator
         run: |
           if [ -n "$OTHER_SPECS" ]; then
             SPECS=$(cd e2e/src && ls *.spec.js | sed 's/\.spec\.js$//' | grep -vxF -f <(printf '%s\n' $OTHER_SPECS))
@@ -272,7 +280,7 @@ jobs:
             --configuration ios.release.${{ inputs.ios-version }} \
             --artifacts-location e2e/artifacts \
             --take-screenshots=failing \
-            --record-videos=failing \
+            --record-videos=${{ runner.debug == '1' && 'failing' || 'none' }} \
             --record-logs=all \
             --loglevel info \
             --debug-synchronization 10000 \

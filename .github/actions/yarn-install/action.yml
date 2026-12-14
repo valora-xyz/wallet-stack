@@ -10,18 +10,20 @@ runs:
         check-latest: true
     - uses: actions/cache@v4
       with:
+        # Only the workspace folders. A pattern like */*/node_modules also matches the folders in
+        # node_modules, and the archive then holds about 60k files twice.
         path: |
           node_modules
-          */*/node_modules
-          */*/*/node_modules
+          apps/*/node_modules
+          packages/*/node_modules
         key: ${{ runner.os }}-${{ runner.arch }}-node-${{ steps.setup-node.outputs.node-version }}-${{ hashFiles('**/yarn.lock', 'patches/*.patch') }}
     - name: Install Yarn dependencies
       run: |
         # Deals with yarn (v1) install flakiness
-        yarn || yarn --network-concurrency 1
+        yarn | tee "$RUNNER_TEMP/yarn.log" || yarn --network-concurrency 1 | tee "$RUNNER_TEMP/yarn.log"
         # Another install flakiness fix (at least in yarn v1 with node 20)
-        # yarn postinstall isn't always run (?!) so we run it manually
-        yarn postinstall
+        # yarn postinstall isn't always run (?!) so we run it manually when yarn did not log it
+        grep -qxF "\$ $(node -p 'require("./package.json").scripts.postinstall')" "$RUNNER_TEMP/yarn.log" || yarn postinstall
       shell: bash
     - name: Fail if someone forgot to commit "yarn.lock"
       run: git diff --exit-code
