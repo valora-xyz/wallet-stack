@@ -282,6 +282,7 @@ jobs:
             SPECS=$(cd e2e/src && ls *.spec.js | sed 's/\.spec\.js$//' | grep -vxF -f <(printf '%s\n' $OTHER_SPECS))
           fi
           echo "Specs:" $SPECS
+          mkdir -p e2e/artifacts
           # Plain paths: Detox runs Jest in a shell, so regex characters would break the command
           yarn detox test \
             --configuration ios.release.${{ inputs.ios-version }} \
@@ -293,7 +294,9 @@ jobs:
             --debug-synchronization 10000 \
             --maxWorkers 1 \
             --retries 3 \
-            $(printf 'e2e/src/%s.spec.js ' $SPECS)
+            $(printf 'e2e/src/%s.spec.js ' $SPECS) \
+            2>&1 | tee e2e/artifacts/detox.log
+        shell: bash
         working-directory: apps/example
         timeout-minutes: 120
         env:
@@ -308,6 +311,10 @@ jobs:
           E2E_WALLET_MULTIPLE_VERIFIED_MNEMONIC: ${{ steps.google-secrets.outputs.E2E_WALLET_MULTIPLE_VERIFIED_MNEMONIC || steps.google-secrets-retry.outputs.E2E_WALLET_MULTIPLE_VERIFIED_MNEMONIC }}
           E2E_WALLET_12_WORDS_MNEMONIC: ${{ steps.google-secrets.outputs.E2E_WALLET_12_WORDS_MNEMONIC || steps.google-secrets-retry.outputs.E2E_WALLET_12_WORDS_MNEMONIC }}
           ALCHEMY_API_KEY: ${{ steps.google-secrets.outputs.E2E_ALCHEMY_API_KEY || steps.google-secrets-retry.outputs.E2E_ALCHEMY_API_KEY }}
+      - name: List the tests that passed after a retry
+        if: always()
+        continue-on-error: true
+        run: .github/scripts/e2e-retry-summary.sh apps/example/e2e/artifacts/detox.log
       # Disabled for now, as the reports are sent to the wrong build
       # See https://github.com/mikepenz/action-junit-report/issues/40
       # - name: Publish iOS JUnit Report

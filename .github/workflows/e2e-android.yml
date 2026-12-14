@@ -337,6 +337,8 @@ jobs:
           --retries 3
           --device-boot-args="-snapshot ci_boot -feature -WiFiPacketStream"
           ${{ steps.specs.outputs.list }}
+          2>&1 | tee e2e/artifacts/detox.log
+        shell: bash
         working-directory: apps/example
         env:
           E2E_WALLET_CONNECT_PROJECT_ID: ${{ steps.google-secrets.outputs.E2E_WALLET_CONNECT_PROJECT_ID || steps.google-secrets-retry.outputs.E2E_WALLET_CONNECT_PROJECT_ID }}
@@ -348,6 +350,10 @@ jobs:
           E2E_WALLET_MULTIPLE_VERIFIED_MNEMONIC: ${{ steps.google-secrets.outputs.E2E_WALLET_MULTIPLE_VERIFIED_MNEMONIC || steps.google-secrets-retry.outputs.E2E_WALLET_MULTIPLE_VERIFIED_MNEMONIC }}
           E2E_WALLET_12_WORDS_MNEMONIC: ${{ steps.google-secrets.outputs.E2E_WALLET_12_WORDS_MNEMONIC || steps.google-secrets-retry.outputs.E2E_WALLET_12_WORDS_MNEMONIC }}
           ALCHEMY_API_KEY: ${{ steps.google-secrets.outputs.E2E_ALCHEMY_API_KEY || steps.google-secrets-retry.outputs.E2E_ALCHEMY_API_KEY }}
+      - name: List the tests that passed after a retry
+        if: always()
+        continue-on-error: true
+        run: .github/scripts/e2e-retry-summary.sh apps/example/e2e/artifacts/detox.log
       # Disabled for now, as the reports are sent to the wrong build
       # See https://github.com/mikepenz/action-junit-report/issues/40
       # - name: Publish Android JUnit Report
