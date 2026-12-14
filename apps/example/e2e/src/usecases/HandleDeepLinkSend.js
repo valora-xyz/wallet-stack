@@ -30,8 +30,10 @@ const logTimestamp = (date) => {
   )
 }
 
-// Resolves when the app logs that it is in the background, at or after `since`.
-// Reads the simulator log, so it sends nothing to the app.
+// Resolves when the app has gone to the background, at or after `since`. Detox starts its
+// "DetoxBackground" task in the app when the app goes to the background, and UIKit logs this
+// at the default level, which the simulator log keeps (debug messages, like the ones from
+// JavaScript, are not kept). Reads the simulator log, so it sends nothing to the app.
 const waitForBackgroundInSimulatorLog = async (since, timeoutMs = 30_000) => {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
@@ -42,14 +44,12 @@ const waitForBackgroundInSimulatorLog = async (since, timeoutMs = 30_000) => {
       'show',
       '--start',
       since,
-      '--info',
-      '--debug',
       '--style',
       'compact',
       '--predicate',
-      'process == "wallet" AND eventMessage CONTAINS "App changed state: background"'
+      'process == "wallet" AND eventMessage CONTAINS "taskName: DetoxBackground"'
     )
-    if (stdout.includes('App changed state: background')) {
+    if (stdout.includes('taskName: DetoxBackground')) {
       return
     }
   }
@@ -62,8 +62,8 @@ const waitForBackgroundInSimulatorLog = async (since, timeoutMs = 30_000) => {
 // suspends the app and the Detox connection drops. So:
 // 1. While the app is active, Detox queues the URL in the app. The app opens a queued
 //    URL only when it becomes active again.
-// 2. simctl brings Settings to the front, and the test waits for the app's own
-//    "background" log line in the simulator log.
+// 2. simctl brings Settings to the front, and the test waits until the simulator log
+//    shows that the app went to the background.
 // 3. launchApp without a URL brings the app back with simctl, which opens the queued
 //    URL. Only then does Detox talk to the app again.
 const launchDeepLinkFromBackground = async (url) => {
@@ -71,8 +71,12 @@ const launchDeepLinkFromBackground = async (url) => {
   await device.openURL({ url, delayPayload: true })
   const since = logTimestamp(new Date())
   await simctl('launch', device.id, 'com.apple.Preferences')
-  await waitForBackgroundInSimulatorLog(since)
-  await device.launchApp({ newInstance: false })
+  try {
+    await waitForBackgroundInSimulatorLog(since)
+  } finally {
+    // Also on an error, so that the next tests find the app in the front
+    await device.launchApp({ newInstance: false })
+  }
 }
 /**
  * Returns the crypto symbol from the SendAmount element
