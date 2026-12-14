@@ -1,4 +1,6 @@
+import { execFile, spawn } from 'child_process'
 import jestExpect from 'expect'
+import { promisify } from 'util'
 import { E2E_TEST_FAUCET } from '../../scripts/consts'
 import { navigateToHome } from '../utils/navigation'
 import { launchApp, reloadReactNative } from '../utils/retries'
@@ -10,15 +12,81 @@ const deepLinks = {
 }
 
 // Helper functions
-const launchDeepLink = async ({ url, newInstance = true }) => {
-  // With newInstance: true, launchApp terminates the app itself
-  if (!newInstance) {
-    await device.terminateApp()
-  }
-  await launchApp({
-    url,
-    newInstance,
+// Cold start: launchApp terminates the app first
+const launchDeepLink = async ({ url }) => {
+  await launchApp({ url })
+}
+
+const execFileAsync = promisify(execFile)
+
+// Watches the simulator log, so it sends nothing to the app. Resolves `started` when the
+// log stream runs and `background` when the app goes to the background: Detox starts its
+// "DetoxBackground" task in the app then, and UIKit logs it.
+// The app sends and gets nothing while it waits here, so a long timeout costs only time on
+// failure. In CI, Settings sometimes took 15 to 30 s to come to the front.
+const watchForBackground = (timeoutMs = 60_000) => {
+  const stream = spawn('xcrun', [
+    'simctl',
+    'spawn',
+    device.id,
+    'log',
+    'stream',
+    '--style',
+    'compact',
+    '--predicate',
+    'process == "wallet" AND subsystem == "com.apple.UIKit" AND eventMessage BEGINSWITH "Will add backgroundTask with taskName: DetoxBackground"',
+  ])
+  let onStarted
+  const started = new Promise((resolve) => (onStarted = resolve))
+  const background = new Promise((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error(`The app did not go to the background within ${timeoutMs} ms`)),
+      timeoutMs
+    )
+    let output = ''
+    stream.stdout.on('data', (data) => {
+      onStarted()
+      output += data
+      // Only log rows start with a date; the header repeats the predicate
+      if (/^\d{4}-\d{2}-\d{2} .*taskName: DetoxBackground/m.test(output)) {
+        clearTimeout(timer)
+        resolve()
+      }
+    })
+    stream.on('error', (error) => {
+      clearTimeout(timer)
+      reject(error)
+    })
   })
+  // Handled by the caller; this only avoids an unhandled rejection when the caller stops early
+  background.catch(() => {})
+  return { started, background, stop: () => stream.kill() }
+}
+
+// Opens the URL in the running app after it was in the background, as when the user
+// taps a link outside the app. Detox must not send a request to the app while it is in
+// the background: in CI such requests often get no answer, and after ~30s iOS
+// suspends the app and the Detox connection drops. So:
+// 1. While the app is active, Detox queues the URL in the app. The app opens a queued
+//    URL only when it becomes active again.
+// 2. simctl brings Settings to the front, and the test waits until the simulator log
+//    shows that the app went to the background (no fixed wait: this took 1 to 30 s in CI).
+// 3. launchApp without a URL brings the app back with simctl, which opens the queued
+//    URL. Only then does Detox talk to the app again.
+const launchDeepLinkFromBackground = async (url) => {
+  await navigateToHome()
+  await device.openURL({ url, delayPayload: true })
+  const watcher = watchForBackground()
+  try {
+    // The timeout of `background` also ends this wait if the stream never starts
+    await Promise.race([watcher.started, watcher.background])
+    await execFileAsync('xcrun', ['simctl', 'launch', device.id, 'com.apple.Preferences'])
+    await watcher.background
+  } finally {
+    watcher.stop()
+    // Also on an error, so that the next tests find the app in the front
+    await device.launchApp({ newInstance: false })
+  }
 }
 /**
  * Returns the crypto symbol from the SendAmount element
@@ -100,16 +168,9 @@ export default HandleDeepLinkSend = () => {
   })
 
   describe(':ios: When Launching Deeplink - App Backgrounded', () => {
-    beforeEach(async () => {
-      // Go home without a JS reload: after reloadReactNative() the app often lost its
-      // Detox connection when it went to the background
-      await navigateToHome()
-      await device.sendToHome()
-    })
-
     it('Then should handle deeplink with all attributes', async () => {
       const deepLinksWithAll = `celo://wallet/pay?address=${E2E_TEST_FAUCET}&amount=0.01&currencyCode=USD&token=cUSD&displayName=TestFaucet`
-      await launchDeepLink({ url: deepLinksWithAll, newInstance: false })
+      await launchDeepLinkFromBackground(deepLinksWithAll)
 
       const cryptoSymbol = await getCryptoSymbol()
       jestExpect(cryptoSymbol).toBe('cUSD')
@@ -134,7 +195,7 @@ export default HandleDeepLinkSend = () => {
     })
 
     it('Then should error if no address provided', async () => {
-      await launchDeepLink({ url: deepLinks.withoutAddress, newInstance: false })
+      await launchDeepLinkFromBackground(deepLinks.withoutAddress)
       await expect(element(by.id('SendConfirmationToken/PrimaryValue'))).not.toBeVisible()
     })
   })
