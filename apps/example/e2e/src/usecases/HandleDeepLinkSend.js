@@ -10,15 +10,16 @@ const deepLinks = {
 }
 
 // Helper functions
-const launchDeepLink = async ({ url, newInstance = true }) => {
-  // With newInstance: true, launchApp terminates the app itself
-  if (!newInstance) {
-    await device.terminateApp()
-  }
-  await launchApp({
-    url,
-    newInstance,
-  })
+// Cold start: launchApp terminates the app first
+const launchDeepLink = async ({ url }) => {
+  await launchApp({ url })
+}
+
+// Gives the URL to the running app in the background and brings it to the front, as when
+// the user taps a link outside the app. Not the launchApp helper: it also sets permissions,
+// and iOS can terminate a running app when its permissions change.
+const openDeepLinkInBackgroundApp = async (url) => {
+  await device.launchApp({ newInstance: false, url })
 }
 /**
  * Returns the crypto symbol from the SendAmount element
@@ -109,7 +110,7 @@ export default HandleDeepLinkSend = () => {
 
     it('Then should handle deeplink with all attributes', async () => {
       const deepLinksWithAll = `celo://wallet/pay?address=${E2E_TEST_FAUCET}&amount=0.01&currencyCode=USD&token=cUSD&displayName=TestFaucet`
-      await launchDeepLink({ url: deepLinksWithAll, newInstance: false })
+      await openDeepLinkInBackgroundApp(deepLinksWithAll)
 
       const cryptoSymbol = await getCryptoSymbol()
       jestExpect(cryptoSymbol).toBe('cUSD')
@@ -134,7 +135,7 @@ export default HandleDeepLinkSend = () => {
     })
 
     it('Then should error if no address provided', async () => {
-      await launchDeepLink({ url: deepLinks.withoutAddress, newInstance: false })
+      await openDeepLinkInBackgroundApp(deepLinks.withoutAddress)
       await expect(element(by.id('SendConfirmationToken/PrimaryValue'))).not.toBeVisible()
     })
   })
