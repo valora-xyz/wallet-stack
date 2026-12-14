@@ -1,4 +1,3 @@
-import { execFileSync } from 'child_process'
 import jestExpect from 'expect'
 import { E2E_TEST_FAUCET } from '../../scripts/consts'
 import { navigateToHome } from '../utils/navigation'
@@ -11,26 +10,15 @@ const deepLinks = {
 }
 
 // Helper functions
-// Cold start: launchApp terminates the app first
-const launchDeepLink = async ({ url }) => {
-  await launchApp({ url })
-}
-
-// Opens the URL in the running app while it is in the background, as when the user taps
-// a link outside the app. Only simctl and the system UI act while the app is in the
-// background: in CI the background app answers Detox requests late or not at all, and
-// after ~30s iOS suspends it and the Detox connection drops.
-const launchDeepLinkFromBackground = async (url) => {
-  await navigateToHome()
-  const simctl = (...args) => execFileSync('xcrun', ['simctl', ...args])
-  // Go to the home screen the way device.sendToHome() does, without its Detox request
-  simctl('launch', device.id, 'com.apple.Preferences')
-  simctl('terminate', device.id, 'com.apple.Preferences')
-  simctl('openurl', device.id, url)
-  // iOS asks before it opens the app for the URL, as for a link tapped in Safari
-  await system.element(by.system.label('Open')).tap()
-  // Waits until the app is active and connected to Detox again
-  await device.launchApp({ newInstance: false })
+const launchDeepLink = async ({ url, newInstance = true }) => {
+  // With newInstance: true, launchApp terminates the app itself
+  if (!newInstance) {
+    await device.terminateApp()
+  }
+  await launchApp({
+    url,
+    newInstance,
+  })
 }
 /**
  * Returns the crypto symbol from the SendAmount element
@@ -112,9 +100,16 @@ export default HandleDeepLinkSend = () => {
   })
 
   describe(':ios: When Launching Deeplink - App Backgrounded', () => {
+    beforeEach(async () => {
+      // Go home without a JS reload: after reloadReactNative() the app often lost its
+      // Detox connection when it went to the background
+      await navigateToHome()
+      await device.sendToHome()
+    })
+
     it('Then should handle deeplink with all attributes', async () => {
       const deepLinksWithAll = `celo://wallet/pay?address=${E2E_TEST_FAUCET}&amount=0.01&currencyCode=USD&token=cUSD&displayName=TestFaucet`
-      await launchDeepLinkFromBackground(deepLinksWithAll)
+      await launchDeepLink({ url: deepLinksWithAll, newInstance: false })
 
       const cryptoSymbol = await getCryptoSymbol()
       jestExpect(cryptoSymbol).toBe('cUSD')
@@ -139,7 +134,7 @@ export default HandleDeepLinkSend = () => {
     })
 
     it('Then should error if no address provided', async () => {
-      await launchDeepLinkFromBackground(deepLinks.withoutAddress)
+      await launchDeepLink({ url: deepLinks.withoutAddress, newInstance: false })
       await expect(element(by.id('SendConfirmationToken/PrimaryValue'))).not.toBeVisible()
     })
   })
