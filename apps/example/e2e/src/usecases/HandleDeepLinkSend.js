@@ -1,3 +1,4 @@
+import { execFileSync } from 'child_process'
 import jestExpect from 'expect'
 import { E2E_TEST_FAUCET } from '../../scripts/consts'
 import { navigateToHome } from '../utils/navigation'
@@ -15,21 +16,16 @@ const launchDeepLink = async ({ url }) => {
   await launchApp({ url })
 }
 
-// Opens the URL in the running app while it is in the background, as when the
-// user taps a link from another app. Synchronization stays off while the app is in
-// the background: there Detox can only answer once the app is idle, which often
-// takes longer than the ~30s iOS allows before it suspends the app and drops the
-// Detox connection.
+// Opens the URL in the running app while it is in the background, as when the user
+// taps a link in another app. Only simctl acts while the app is in the background: in CI
+// the background app answers Detox requests late or not at all, and after ~30s iOS
+// suspends it and the Detox connection drops.
 const launchDeepLinkFromBackground = async (url) => {
   await navigateToHome()
-  await device.disableSynchronization()
-  try {
-    await device.sendToHome()
-    // Detox queues the URL in the running app and opens it when the app is active again
-    await device.launchApp({ newInstance: false, url })
-  } finally {
-    await device.enableSynchronization()
-  }
+  // Settings comes to the front and sends the app to the background
+  execFileSync('xcrun', ['simctl', 'launch', device.id, 'com.apple.Preferences'])
+  // iOS brings the app back to the front and gives it the URL
+  execFileSync('xcrun', ['simctl', 'openurl', device.id, url])
 }
 /**
  * Returns the crypto symbol from the SendAmount element
