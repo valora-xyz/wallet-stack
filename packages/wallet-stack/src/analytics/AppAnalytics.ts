@@ -53,14 +53,14 @@ interface DeviceInfoType {
   TotalDiskCapacity: number
   TotalMemory: number
   UniqueID: string // this is the unique id of the device, which maps to deviceId in the data
-  UserAgent: string | undefined
+  UserAgent: string
   Version: string
   isEmulator: boolean
   isTablet: boolean
   UsedMemory: number
 }
 
-async function getDeviceInfo(withUserAgent: boolean): Promise<DeviceInfoType> {
+async function getDeviceInfo(): Promise<DeviceInfoType> {
   return {
     AppName: DeviceInfo.getApplicationName(),
     Brand: DeviceInfo.getBrand(),
@@ -83,9 +83,7 @@ async function getDeviceInfo(withUserAgent: boolean): Promise<DeviceInfoType> {
     TotalDiskCapacity: await DeviceInfo.getTotalDiskCapacity(),
     TotalMemory: await DeviceInfo.getTotalMemory(),
     UniqueID: await DeviceInfo.getUniqueId(),
-    // On iOS this creates a WKWebView, which starts WebKit processes that the app keeps
-    // until it goes to the background. Only read it when the analytics events are sent.
-    UserAgent: withUserAgent ? await DeviceInfo.getUserAgent() : undefined,
+    UserAgent: await DeviceInfo.getUserAgent(),
     Version: DeviceInfo.getVersion(),
     isEmulator: await DeviceInfo.isEmulator(),
     isTablet: DeviceInfo.isTablet(),
@@ -105,7 +103,7 @@ class AppAnalytics {
   async init() {
     let uniqueID
     try {
-      const deviceInfo = await getDeviceInfo(this.isEnabled())
+      const deviceInfo = await getDeviceInfo()
       this.deviceInfo = deviceInfo
       uniqueID = deviceInfo.UniqueID
       this.sessionId = sha256(Buffer.from(uniqueID + String(Date.now()))).slice(2)

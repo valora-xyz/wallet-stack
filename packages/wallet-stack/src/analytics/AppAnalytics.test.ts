@@ -1,5 +1,4 @@
 import { createClient } from '@segment/analytics-react-native'
-import DeviceInfoModule from 'react-native-device-info'
 import { PincodeType } from 'src/account/reducer'
 import AppAnalyticsModule from 'src/analytics/AppAnalytics'
 import { NavigationEvents, OnboardingEvents } from 'src/analytics/Events'
@@ -205,7 +204,6 @@ beforeAll(() => {
 describe('AppAnalytics', () => {
   let AppAnalytics: typeof AppAnalyticsModule
   let mockConfig: jest.MockedObject<typeof config>
-  let mockDeviceInfo: jest.MockedObject<typeof DeviceInfoModule>
   const mockSegmentClient = {
     identify: jest.fn().mockResolvedValue(undefined),
     track: jest.fn().mockResolvedValue(undefined),
@@ -226,7 +224,6 @@ describe('AppAnalytics', () => {
     jest.isolateModules(() => {
       AppAnalytics = require('src/analytics/AppAnalytics').default
       mockConfig = require('src/config')
-      mockDeviceInfo = require('react-native-device-info').default
     })
 
     mockConfig.STATSIG_API_KEY = 'statsig-key'
@@ -278,20 +275,6 @@ describe('AppAnalytics', () => {
       mockConfig.MIXPANEL_ENABLED = false
       await AppAnalytics.init()
       expect(mockMixpanelConstructor).not.toHaveBeenCalled()
-    })
-
-    it('reads the user agent when analytics is enabled', async () => {
-      await AppAnalytics.init()
-      expect(mockDeviceInfo.getUserAgent).toHaveBeenCalledTimes(1)
-    })
-
-    it('does not read the user agent when analytics is disabled', async () => {
-      mockStore.getState.mockImplementation(() => ({
-        ...state,
-        app: { ...state.app, analyticsEnabled: false },
-      }))
-      await AppAnalytics.init()
-      expect(mockDeviceInfo.getUserAgent).not.toHaveBeenCalled()
     })
 
     it('initializes Mixpanel with custom API host when provided', async () => {
