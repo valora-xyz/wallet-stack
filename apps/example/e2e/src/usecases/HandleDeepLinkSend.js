@@ -20,8 +20,18 @@ const launchDeepLink = async ({ url }) => {
 const execFileAsync = promisify(execFile)
 const simctl = (...args) => execFileAsync('xcrun', ['simctl', ...args])
 
-// Resolves when the app logs that it is in the background, at or after `since`
-// (simulator time). Reads the simulator log, so it sends nothing to the app.
+// Local time as `log show --start` takes it. The simulator uses the clock and time zone of
+// the host, and it has no `date` command.
+const logTimestamp = (date) => {
+  const pad = (n) => String(n).padStart(2, '0')
+  return (
+    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ` +
+    `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+  )
+}
+
+// Resolves when the app logs that it is in the background, at or after `since`.
+// Reads the simulator log, so it sends nothing to the app.
 const waitForBackgroundInSimulatorLog = async (since, timeoutMs = 30_000) => {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
@@ -59,9 +69,9 @@ const waitForBackgroundInSimulatorLog = async (since, timeoutMs = 30_000) => {
 const launchDeepLinkFromBackground = async (url) => {
   await navigateToHome()
   await device.openURL({ url, delayPayload: true })
-  const { stdout: now } = await simctl('spawn', device.id, 'date', '+%Y-%m-%d %H:%M:%S')
+  const since = logTimestamp(new Date())
   await simctl('launch', device.id, 'com.apple.Preferences')
-  await waitForBackgroundInSimulatorLog(now.trim())
+  await waitForBackgroundInSimulatorLog(since)
   await device.launchApp({ newInstance: false })
 }
 /**
