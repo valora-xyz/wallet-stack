@@ -13,7 +13,7 @@ import { celo } from 'viem/chains'
 import { formatUri, utf8ToHex } from '../utils/encoding'
 import { launchApp } from '../utils/retries'
 import { getSender } from '../utils/senders'
-import { enterPinUiIfNecessary, waitForElementById, sleep } from '../utils/utils'
+import { enterPinUiIfNecessary, waitForElementById } from '../utils/utils'
 
 import jestExpect from 'expect'
 
@@ -138,8 +138,11 @@ export default WalletConnect = () => {
   })
 
   beforeEach(async () => {
-    // wait for any banners to disappear
-    await sleep(5000)
+    // Wait for the success banner of the previous request to hide (after 5 s), so it does not
+    // cover the next request
+    await waitFor(element(by.id('SmartTopAlertTouchable')))
+      .not.toBeVisible()
+      .withTimeout(15 * 1000)
   })
 
   afterAll(async () => {

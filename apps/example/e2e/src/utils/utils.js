@@ -1,5 +1,5 @@
 import { DEFAULT_PIN } from '../utils/consts'
-import { hasDefaultAccount, rememberDefaultAccount } from './appState'
+import { hasRestoredAccount, rememberRestoredAccount } from './appState'
 import { launchApp } from './retries'
 
 const { E2E_WALLET_MNEMONIC } = process.env
@@ -110,8 +110,8 @@ export async function quickOnboarding({
   mnemonic = process.env.E2E_WALLET_MNEMONIC,
   cloudBackupEnabled = false,
 } = {}) {
-  const isDefaultAccount = mnemonic === process.env.E2E_WALLET_MNEMONIC && !cloudBackupEnabled
-  if (isDefaultAccount && hasDefaultAccount()) {
+  const canReuseApp = !!mnemonic && !cloudBackupEnabled
+  if (canReuseApp && hasRestoredAccount(mnemonic)) {
     // An earlier spec file restored this account, and e2e/init.js relaunched the app
     try {
       await waitForElementById('HomeAction-Send', { timeout: 30_000 })
@@ -120,6 +120,9 @@ export async function quickOnboarding({
       // Unexpected screen: reinstall the app and restore the account below
       await launchApp({ delete: true })
     }
+  } else if (hasRestoredAccount()) {
+    // The app holds another account
+    await launchApp({ delete: true })
   }
 
   try {
@@ -196,8 +199,8 @@ export async function quickOnboarding({
 
     // Assert on Wallet Home Screen
     await expect(element(by.id('HomeAction-Send'))).toBeVisible()
-    if (isDefaultAccount) {
-      rememberDefaultAccount()
+    if (canReuseApp) {
+      rememberRestoredAccount(mnemonic)
     }
   } catch {} // Don't throw an error just silently continue
 }

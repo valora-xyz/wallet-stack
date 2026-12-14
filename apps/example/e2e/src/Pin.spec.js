@@ -1,6 +1,6 @@
 import PINChange from './usecases/PINChange'
 import PINRequire from './usecases/PINRequire'
-import { forgetDefaultAccount } from './utils/appState'
+import { forgetRestoredAccount } from './utils/appState'
 import { launchApp } from './utils/retries'
 import { quickOnboarding } from './utils/utils'
 
@@ -15,7 +15,7 @@ describe('Given PIN', () => {
 
   afterAll(async () => {
     // These tests change the PIN settings, so the next spec file needs a fresh install
-    forgetDefaultAccount()
+    forgetRestoredAccount()
   })
 
   describe('When Requiring Pin', PINRequire)
