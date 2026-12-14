@@ -27,9 +27,47 @@ jobs:
           echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> $GITHUB_PATH
           echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
           echo "$ANDROID_HOME/emulator" >> $GITHUB_PATH
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - uses: ./.github/actions/yarn-install
+      - name: Native fingerprint
+        # Changes when the native code changes: native dirs of the autolinked modules, config
+        # plugins, app config. Computed before the prebuild, with the same environment.
+        id: fingerprint
+        run: echo "hash=$(npx @expo/fingerprint fingerprint:generate --platform android | jq -r .hash)" >> "$GITHUB_OUTPUT"
+        working-directory: apps/example
+        env:
+          EXPO_PUBLIC_WALLET_STACK_E2E: true
+      # The native build of the app for this fingerprint. Also keyed on the build commands
+      # (this file, detox.config.js) and on patches, which the fingerprint does not see.
+      - name: Restore native build
+        id: app-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            apps/example/android/app/build/outputs/apk
+            apps/example/android/app/build/generated/res/createBundleReleaseJsAndAssets
+            apps/example/android/app/debug.keystore
+          key: ${{ runner.os }}-e2e-android-app-${{ steps.fingerprint.outputs.hash }}-${{ hashFiles('.github/workflows/e2e-android.yml', 'apps/example/detox.config.js', 'patches/**') }}
+      - name: Reuse native build
+        # Only the JavaScript changed: bundle it into the cached APK. On any error, do the full build.
+        id: reuse
+        if: steps.app-cache.outputs.cache-hit == 'true' && !inputs.build-only
+        continue-on-error: true
+        run: .github/scripts/e2e-reuse-android-app.sh
+        env:
+          EXPO_PUBLIC_WALLET_STACK_E2E: true
+      - name: Check full build
+        id: full
+        run: echo "build=$BUILD" >> "$GITHUB_OUTPUT"
+        env:
+          BUILD: ${{ steps.reuse.outcome != 'success' }}
       # A run can only read caches from its own branch and from main, so only main writes this
       # cache (see the save step). Other branches restore the latest main entry.
       - name: Restore Gradle cache
+        if: steps.full.outputs.build == 'true'
         id: gradle-cache
         uses: actions/cache/restore@v4
         with:
@@ -40,19 +78,17 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-e2e-android-gradle-
       - name: Enable Gradle build cache
+        if: steps.full.outputs.build == 'true'
         # Task outputs go to ~/.gradle/caches/build-cache-1, so a warm cache skips most compile tasks
         run: |
           mkdir -p ~/.gradle
           echo "org.gradle.caching=true" >> ~/.gradle/gradle.properties
-      - uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '17'
-      - uses: ./.github/actions/yarn-install
       - name: Prebuild
+        if: steps.full.outputs.build == 'true'
         run: yarn run e2e:prebuild
         working-directory: apps/example
       - name: Store compileSdkVersion in env
+        if: steps.full.outputs.build == 'true'
         run: |
           # Read compile SDK version directly from React Native's version catalog
           # This is the actual source of truth and is instantaneous (~0.01 seconds)
@@ -66,6 +102,7 @@ jobs:
           fi
           echo "ANDROID_COMPILE_SDK_VERSION=$COMPILE_SDK" >> $GITHUB_ENV
       - name: Setup runner
+        if: steps.full.outputs.build == 'true'
         run: |
           set -x
 
@@ -78,14 +115,16 @@ jobs:
           sdkmanager "platform-tools" "platforms;android-${{ env.ANDROID_COMPILE_SDK_VERSION }}"
         shell: bash
       - name: Create Detox Build
-        # A build-only run has nothing to add when the cache for this yarn.lock exists already
-        if: ${{ !(inputs.build-only && steps.gradle-cache.outputs.cache-hit == 'true') }}
+        # A build-only run has nothing to add when the caches for this yarn.lock and this fingerprint exist already
+        if: ${{ steps.full.outputs.build == 'true' && !(inputs.build-only && steps.gradle-cache.outputs.cache-hit == 'true' && steps.app-cache.outputs.cache-hit == 'true') }}
+        id: build
         run: yarn run e2e:build:android-release
         working-directory: apps/example
         env:
           # The emulator is x86_64, so do not compile native code for the other ABIs
           ORG_GRADLE_PROJECT_reactNativeArchitectures: x86_64
       - name: Stop Gradle daemons
+        if: steps.full.outputs.build == 'true'
         # The Gradle and Kotlin daemons keep about 5.5 GB of RAM and some CPU after the build.
         # With them alive the runner swaps while the two emulators run the tests.
         run: |
@@ -94,13 +133,23 @@ jobs:
         working-directory: apps/example/android
       - name: Save Gradle cache
         # After the daemons stop, so the cache files are complete
-        if: ${{ github.ref == 'refs/heads/main' && steps.gradle-cache.outputs.cache-hit != 'true' }}
+        if: ${{ steps.full.outputs.build == 'true' && github.ref == 'refs/heads/main' && steps.gradle-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v4
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
           key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
+      - name: Save native build
+        # Main fills this cache for all pull requests. A pull request also saves its own entry, for its next runs.
+        if: ${{ steps.build.outcome == 'success' && steps.app-cache.outputs.cache-hit != 'true' && github.event_name != 'merge_group' }}
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            apps/example/android/app/build/outputs/apk
+            apps/example/android/app/build/generated/res/createBundleReleaseJsAndAssets
+            apps/example/android/app/debug.keystore
+          key: ${{ steps.app-cache.outputs.cache-primary-key }}
       - name: Upload the app
         if: ${{ !inputs.build-only }}
         uses: actions/upload-artifact@v4
