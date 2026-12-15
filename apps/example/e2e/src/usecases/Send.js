@@ -6,6 +6,7 @@ import {
   WALLET_SINGLE_VERIFIED_PHONE_NUMBER_DISPLAY,
 } from '../utils/consts'
 import { navigateToHome } from '../utils/navigation'
+import { launchApp } from '../utils/retries'
 import { getSender } from '../utils/senders'
 import {
   enterPinUiIfNecessary,
@@ -20,6 +21,10 @@ export default Send = () => {
   let sender
   beforeAll(async () => {
     sender = getSender('Send')
+    // Start from a new install: the tests expect no recent recipients. An earlier spec in the
+    // same group can send to the same address with a display name (DeepLinkSend sends to it as
+    // "TestFaucet"), and the search then shows that name instead of the address.
+    await launchApp({ delete: true })
     await quickOnboarding({ mnemonic: sender.mnemonic })
   })
 
