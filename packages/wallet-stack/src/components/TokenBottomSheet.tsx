@@ -253,12 +253,13 @@ function TokenBottomSheet({
   }, [searchTerm, tokens, activeFilters])
 
   useEffect(() => {
-    // Scroll to top when the token list changes (e.g. when there are new
-    // filters and search terms applied)
+    // Scroll to top when new filters or search terms are applied. Not on any
+    // token list change: balances refresh every few seconds and the list
+    // would jump back to the top while the user scrolls it.
     if (tokenList.length > 0) {
       tokenListRef.current?.scrollToOffset({ offset: 0, animated: true })
     }
-  }, [tokenList])
+  }, [searchTerm, activeFilters])
 
   const handleMeasureHeader = (event: { nativeEvent: { layout: { height: number } } }) => {
     setHeaderHeight(event.nativeEvent.layout.height)

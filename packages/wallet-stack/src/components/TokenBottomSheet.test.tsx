@@ -1,6 +1,7 @@
 import { fireEvent, render } from '@testing-library/react-native'
 import BigNumber from 'bignumber.js'
 import * as React from 'react'
+import { FlatList } from 'react-native'
 import { Provider } from 'react-redux'
 import AppAnalytics from 'src/analytics/AppAnalytics'
 import { TokenBottomSheetEvents } from 'src/analytics/Events'
@@ -364,6 +365,39 @@ describe.each([
       selectedFilters: ['some-filter-id'],
       usedSearchTerm: true,
     })
+  })
+
+  it('scrolls to the top when a filter changes but not when token balances refresh', () => {
+    const scrollToOffset = jest.spyOn(FlatList.prototype, 'scrollToOffset')
+    const filterChips = [
+      {
+        id: 'some-id',
+        name: 'cusd filter',
+        filterFn: (token: TokenBalance) => token.symbol === 'cUSD',
+        isSelected: false,
+      },
+    ]
+    const { getByText, rerender } = renderBottomSheet({ filterChips })
+    scrollToOffset.mockClear()
+
+    // A balance refresh gives new token objects with the same tokens
+    rerender(
+      <Provider store={mockStore}>
+        <TokenBottomSheet
+          title="testTitle"
+          origin={TokenPickerOrigin.Send}
+          onTokenSelected={onTokenSelectedMock}
+          tokens={tokens.map((token) => ({ ...token }))}
+          filterChips={filterChips}
+          {...(isScreen ? { isScreen: true as const } : { forwardedRef: { current: null } })}
+        />
+      </Provider>
+    )
+    expect(scrollToOffset).not.toHaveBeenCalled()
+
+    fireEvent.press(getByText('cusd filter'))
+    expect(scrollToOffset).toHaveBeenCalledWith({ offset: 0, animated: true })
+    scrollToOffset.mockRestore()
   })
 
   it('does not send events for temporary search inputs', () => {
