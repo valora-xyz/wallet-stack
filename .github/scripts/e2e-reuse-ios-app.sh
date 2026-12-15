@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
-# Puts the JavaScript of the checkout into a cached native simulator release build of the example app.
+# Puts the JavaScript of the checkout into a cached native simulator release build of the Valora app.
 # It runs react-native-xcode.sh with the environment of the "Bundle React Native code and images"
 # build phase and the hermesc of the cached build, with the same absolute paths.
 set -euo pipefail
 
-root=$(cd "$(dirname "$0")/../../apps/example" && pwd)
+root=$(cd "$(dirname "$0")/../../apps/valora" && pwd)
 cd "$root"
 products=$root/ios/build/Build/Products/Release-iphonesimulator
-app=$products/wallet.app
+app=$products/Valoradev.app
 
-# Metro writes the bundle and all its assets again. Assets from outside apps/example go to __* folders.
+# Metro writes the bundle and all its assets again. Assets from outside apps/valora go to __* folders.
 rm -rf "$app/main.jsbundle" "$app/assets" "$app"/__*
 
 export CONFIGURATION=Release
 export PLATFORM_NAME=iphonesimulator
 export CONFIGURATION_BUILD_DIR=$products
-export UNLOCALIZED_RESOURCES_FOLDER_PATH=wallet.app
+export UNLOCALIZED_RESOURCES_FOLDER_PATH=Valoradev.app
 export PROJECT_DIR=$root/ios
 export PROJECT_ROOT=$PROJECT_DIR/..
 export PODS_ROOT=$root/ios/Pods

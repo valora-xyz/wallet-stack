@@ -37,7 +37,7 @@ jobs:
         # plugins, app config. Computed before the prebuild, with the same environment.
         id: fingerprint
         run: echo "hash=$(npx @expo/fingerprint fingerprint:generate --platform android | jq -r .hash)" >> "$GITHUB_OUTPUT"
-        working-directory: apps/example
+        working-directory: apps/valora
         env:
           EXPO_PUBLIC_WALLET_STACK_E2E: true
       # The native build of the app for this fingerprint. Also keyed on the build commands
@@ -47,10 +47,10 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            apps/example/android/app/build/outputs/apk
-            apps/example/android/app/build/generated/res/createBundleReleaseJsAndAssets
-            apps/example/android/app/debug.keystore
-          key: ${{ runner.os }}-e2e-android-app-${{ steps.fingerprint.outputs.hash }}-${{ hashFiles('.github/workflows/e2e-android.yml', 'apps/example/detox.config.js', 'patches/**') }}
+            apps/valora/android/app/build/outputs/apk
+            apps/valora/android/app/build/generated/res/createBundleReleaseJsAndAssets
+            apps/valora/android/app/debug.keystore
+          key: ${{ runner.os }}-e2e-android-app-${{ steps.fingerprint.outputs.hash }}-${{ hashFiles('.github/workflows/e2e-android.yml', 'apps/valora/detox.config.js', 'patches/**') }}
       - name: Reuse native build
         # Only the JavaScript changed: bundle it into the cached APK. On any error, do the full build.
         id: reuse
@@ -86,7 +86,7 @@ jobs:
       - name: Prebuild
         if: steps.full.outputs.build == 'true'
         run: yarn run e2e:prebuild
-        working-directory: apps/example
+        working-directory: apps/valora
       - name: Store compileSdkVersion in env
         if: steps.full.outputs.build == 'true'
         run: |
@@ -94,7 +94,7 @@ jobs:
           # This is the actual source of truth and is instantaneous (~0.01 seconds)
           # Fails fast if the file doesn't exist so we know to fix it
           # NOTE: The most correct but slow method would be:
-          # cd apps/example/android && ./gradlew properties -q | grep '^compileSdkVersion:' | cut -d' ' -f2
+          # cd apps/valora/android && ./gradlew properties -q | grep '^compileSdkVersion:' | cut -d' ' -f2
           COMPILE_SDK=$(grep '^compileSdk = ' node_modules/react-native/gradle/libs.versions.toml | cut -d'"' -f2)
           if [[ -z "$COMPILE_SDK" ]]; then
             echo "ERROR: Could not extract compileSdk version"
@@ -119,7 +119,7 @@ jobs:
         if: ${{ steps.full.outputs.build == 'true' && !(inputs.build-only && steps.gradle-cache.outputs.cache-hit == 'true' && steps.app-cache.outputs.cache-hit == 'true') }}
         id: build
         run: yarn run e2e:build:android-release
-        working-directory: apps/example
+        working-directory: apps/valora
         env:
           # The emulator is x86_64, so do not compile native code for the other ABIs
           ORG_GRADLE_PROJECT_reactNativeArchitectures: x86_64
@@ -130,7 +130,7 @@ jobs:
         run: |
           ./gradlew --stop
           pkill -f '[K]otlinCompileDaemon' || true
-        working-directory: apps/example/android
+        working-directory: apps/valora/android
       - name: Save Gradle cache
         # After the daemons stop, so the cache files are complete
         if: ${{ steps.full.outputs.build == 'true' && github.ref == 'refs/heads/main' && steps.gradle-cache.outputs.cache-hit != 'true' }}
@@ -146,16 +146,16 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            apps/example/android/app/build/outputs/apk
-            apps/example/android/app/build/generated/res/createBundleReleaseJsAndAssets
-            apps/example/android/app/debug.keystore
+            apps/valora/android/app/build/outputs/apk
+            apps/valora/android/app/build/generated/res/createBundleReleaseJsAndAssets
+            apps/valora/android/app/debug.keystore
           key: ${{ steps.app-cache.outputs.cache-primary-key }}
       - name: Upload the app
         if: ${{ !inputs.build-only }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-${{ inputs.android-api-level }}-e2e-app
-          path: apps/example/android/app/build/outputs/apk
+          path: apps/valora/android/app/build/outputs/apk
           retention-days: 1
 
   test:
@@ -261,7 +261,7 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: android-${{ inputs.android-api-level }}-e2e-app
-          path: apps/example/android/app/build/outputs/apk
+          path: apps/valora/android/app/build/outputs/apk
       - name: Select specs
         id: specs
         # Spec groups by feature. Each group with specs that send mainnet transactions sends from
@@ -296,10 +296,10 @@ jobs:
           else
             echo "workers=2" >> $GITHUB_OUTPUT
           fi
-        working-directory: apps/example
+        working-directory: apps/valora
       - name: Check E2E wallet balance
         run: NODE_OPTIONS='--unhandled-rejections=strict' yarn ts-node ./e2e/scripts/check-e2e-wallet-balance.ts
-        working-directory: apps/example
+        working-directory: apps/valora
       - name: Watch emulator network
         # Emulators sometimes lose their data connection, then the app stays on "Connecting…" and
         # onboarding fails. Log the default network of each emulator and restart Wi-Fi when it is gone.
@@ -318,7 +318,7 @@ jobs:
               done
               sleep 15
             done' > e2e/artifacts/emulator-network.log 2>&1 &
-        working-directory: apps/example
+        working-directory: apps/valora
       - name: Run Detox
         # Videos only in a re-run with debug logging: Detox records every test and drops the videos
         # of the tests that pass, which takes CPU from the emulators
@@ -339,7 +339,7 @@ jobs:
           ${{ steps.specs.outputs.list }}
           2>&1 | tee e2e/artifacts/detox.log
         shell: bash
-        working-directory: apps/example
+        working-directory: apps/valora
         env:
           E2E_WALLET_CONNECT_PROJECT_ID: ${{ steps.google-secrets.outputs.E2E_WALLET_CONNECT_PROJECT_ID || steps.google-secrets-retry.outputs.E2E_WALLET_CONNECT_PROJECT_ID }}
           E2E_DEFAULT_RECIPIENT_MNEMONIC: ${{ steps.google-secrets.outputs.E2E_DEFAULT_RECIPIENT_MNEMONIC || steps.google-secrets-retry.outputs.E2E_DEFAULT_RECIPIENT_MNEMONIC }}
@@ -353,7 +353,7 @@ jobs:
       - name: List the tests that passed after a retry
         if: always()
         continue-on-error: true
-        run: .github/scripts/e2e-retry-summary.sh apps/example/e2e/artifacts/detox.log
+        run: .github/scripts/e2e-retry-summary.sh apps/valora/e2e/artifacts/detox.log
       # Disabled for now, as the reports are sent to the wrong build
       # See https://github.com/mikepenz/action-junit-report/issues/40
       # - name: Publish Android JUnit Report
@@ -367,13 +367,13 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-${{ inputs.android-api-level }}-${{ matrix.group }}-e2e-artifact
-          path: apps/example/e2e/artifacts
+          path: apps/valora/e2e/artifacts
       - name: 'Upload Android E2E HTML Report'
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-${{ inputs.android-api-level }}-${{ matrix.group }}-e2e-test-report
-          path: apps/example/e2e/test-results
+          path: apps/valora/e2e/test-results
 
   # The required status check. It passes only when the build and all test groups pass.
   android:

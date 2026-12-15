@@ -6,7 +6,8 @@ module.exports = {
   parserOptions: {
     project: './tsconfig.eslint.json',
   },
-  ignorePatterns: ['**/__mocks__/**', '**/lcov-report/**', 'vendor', '.bundle'],
+  // e2e is the Detox suite moved from apps/example, where it was not linted
+  ignorePatterns: ['**/__mocks__/**', '**/lcov-report/**', 'vendor', '.bundle', 'e2e'],
   rules: {
     // Maybe move it to @valora/eslint-config-typescript?
     'jest/valid-title': ['error', { ignoreTypeOfDescribeName: true }],

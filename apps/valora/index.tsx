@@ -11,6 +11,9 @@ if (!expoConfig) {
   throw new Error('expoConfig is not available')
 }
 
+// The Detox e2e tests build the app with this flag
+const isE2E = process.env.EXPO_PUBLIC_WALLET_STACK_E2E === 'true'
+
 const App = createApp({
   registryName: expoConfig.extra?.registryName,
   displayName: expoConfig.name,
@@ -18,11 +21,14 @@ const App = createApp({
   ios: { appStoreId: expoConfig.extra?.appStoreId },
   networks: expoConfig.extra?.networks,
   features: {
-    cloudBackup: true,
+    // The e2e tests create and restore wallets with recovery phrases
+    cloudBackup: !isE2E,
     sentry: { clientUrl: process.env.EXPO_PUBLIC_SENTRY_CLIENT_URL! },
     statsig: { apiKey: process.env.EXPO_PUBLIC_STATSIG_API_KEY! },
     walletConnect: {
-      projectId: process.env.EXPO_PUBLIC_WALLET_CONNECT_PROJECT_ID!,
+      projectId: isE2E
+        ? '8f6f2517f4485c013849d38717ec90d1' // valora-e2e-client project
+        : process.env.EXPO_PUBLIC_WALLET_CONNECT_PROJECT_ID!,
     },
     mixpanel: {
       token: process.env.EXPO_PUBLIC_MIXPANEL_TOKEN!,
@@ -52,7 +58,7 @@ const App = createApp({
     firebase: expoConfig.extra?.firebaseEnabled ?? false,
     alchemyApiKey: process.env.EXPO_PUBLIC_ALCHEMY_API_KEY!,
     bidali: {
-      url: process.env.EXPO_PUBLIC_BIDALI_URL!,
+      url: isE2E ? 'https://commerce.bidali.com' : process.env.EXPO_PUBLIC_BIDALI_URL!,
     },
     inviteFriends: {
       shareUrl: 'www.valora.xyz',
@@ -60,12 +66,15 @@ const App = createApp({
     notificationCenter: true,
     phoneNumberVerification: true,
     zendeskConfig: {
-      apiKey: process.env.EXPO_PUBLIC_ZENDESK_API_KEY!,
+      apiKey: isE2E ? 'dummyApiKey' : process.env.EXPO_PUBLIC_ZENDESK_API_KEY!,
       projectName: 'valoraapp',
     },
-    otaTranslations: {
-      crowdinDistributionHash: 'e-f9f6869461793b9d1a353b2v7c',
-    },
+    // Off in e2e: over-the-air translations can change the texts that the tests look for
+    ...(!isE2E && {
+      otaTranslations: {
+        crowdinDistributionHash: 'e-f9f6869461793b9d1a353b2v7c',
+      },
+    }),
     recaptcha: {
       iosSiteKey: '6LfSJ9grAAAAAGutFwc2FJdW6U2x8-x62AtOmbc9',
       androidSiteKey: '6LfB_tYrAAAAAHYwSI9MPdXJE29PbtgRYnLb66aZ',

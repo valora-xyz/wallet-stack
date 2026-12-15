@@ -1,6 +1,6 @@
 # End-to-End tests
 
-These are the End-to-End (e2e) tests for the example mobile app. They run an emulator and simulate a user clicking through the app.
+These are the End-to-End (e2e) tests for the Valora app (apps/valora). They run an emulator and simulate a user clicking through the app.
 
 ## Setting up the VM
 
@@ -20,7 +20,7 @@ Install [AppleSimulatorUtils](https://github.com/wix/AppleSimulatorUtils#install
 
 ### Setting up secrets for local runs
 
-An `.env` example is present at `apps/example/e2e/.env` rename this file to `.env` and populate the secrets from Google Cloud Platform. Do not commit the newly created `apps/example/e2e/.env` file.
+An `.env` example is present at `apps/valora/e2e/.env` rename this file to `.env` and populate the secrets from Google Cloud Platform. Do not commit the newly created `apps/valora/e2e/.env` file.
 
 ## Running the tests
 

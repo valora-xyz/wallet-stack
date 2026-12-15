@@ -77,7 +77,6 @@
         }
       ],
       "wallet-stack",
-      "./plugins/withConditionalDetox",
       [
         "./plugins/withCustomGradleProperties",
         {

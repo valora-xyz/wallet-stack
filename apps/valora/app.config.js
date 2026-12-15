@@ -3,6 +3,7 @@ const { version } = require('./package.json')
 const withAndroidAppThemeFullScreen = require('./plugins/withAndroidAppThemeFullScreen')
 const withCustomGradleProperties = require('./plugins/withCustomGradleProperties')
 const withDesugaring = require('./plugins/withDesugaring')
+const withConditionalDetox = require('./plugins/withConditionalDetox')
 const withFmtConstevalFix = require('./plugins/withFmtConstevalFix')
 
 const APP_REGISTRY_NAME = 'Valora'
@@ -181,6 +182,7 @@ module.exports = () => {
             appName: APP_REGISTRY_NAME,
           },
         ],
+        withConditionalDetox,
         [
           withCustomGradleProperties,
           {

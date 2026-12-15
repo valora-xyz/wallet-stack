@@ -133,7 +133,7 @@ $.echo('Emulator is off')
 
 // Start the two emulators for Detox here, so a missing network fails this step with a clear
 // message. Detox uses an emulator of the AVD that is running already.
-const logDir = 'apps/example/e2e/artifacts'
+const logDir = 'apps/valora/e2e/artifacts'
 fs.mkdirSync(logDir, { recursive: true })
 const devices = ['emulator-5554', 'emulator-5556']
 const port = (device: string) => device.split('-')[1]

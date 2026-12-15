@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Puts the JavaScript of the checkout into a cached native release build of the example app.
+# Puts the JavaScript of the checkout into a cached native release build of the Valora app.
 # It runs the same bundle and Hermes commands as the Gradle task createBundleReleaseJsAndAssets
 # (BundleHermesCTask of the React Native Gradle plugin), with the same absolute paths.
 # It fails when the bundle assets differ from the cached build, because those are Android
 # resources and need a full build. The androidTest APK does not contain JavaScript.
 set -euo pipefail
 
-root=$(cd "$(dirname "$0")/../../apps/example" && pwd)
+root=$(cd "$(dirname "$0")/../../apps/valora" && pwd)
 cd "$root"
 build=$root/android/app/build
 apk=$build/outputs/apk/release/app-release.apk
