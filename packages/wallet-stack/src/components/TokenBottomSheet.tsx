@@ -388,6 +388,10 @@ const styles = StyleSheet.create({
   // so avoid adding padding/margin to it, or min/max height
   container: {
     flex: 1,
+    // With dynamic sizing, the first layout measures the full list height. Yoga
+    // keeps that as the flex basis after the sheet gets its height, and flex: 1
+    // alone does not shrink, so the list could stay taller than the sheet.
+    flexShrink: 1,
   },
   searchInput: {
     marginTop: Spacing.Regular16,
