@@ -7,15 +7,15 @@ export default HomeFeed = () => {
     await waitForElementById('WalletHome')
     const items = await element(by.id('TransferFeedItem')).getAttributes()
 
-    // Tap the top TransferFeedItem read above. Match it by its label, not by index 0:
-    // a transaction from another e2e job can add a new item at the top in between.
-    await element(by.id('TransferFeedItem').and(by.label(items.elements[0].label)))
-      .atIndex(0)
-      .tap()
-
-    // Assert on text based on elements returned earlier. Android's aggregated label
+    // Address of the top item. Android's aggregated label
     // joins fields with `, ` while iOS uses spaces — split on both.
     const address = items.elements[0].label.split(/[\s,]+/)[0]
+
+    // Tap the top TransferFeedItem read above, found by its address, not by index 0:
+    // a transaction from another e2e job can add a new item at the top in between.
+    await element(by.id('TransferFeedItem').withDescendant(by.text(address)))
+      .atIndex(0)
+      .tap()
     await expect(element(by.text(address)).atIndex(0)).toBeVisible()
 
     // TODO(ENG-165): enable after display is standardized between feed and transaction details
