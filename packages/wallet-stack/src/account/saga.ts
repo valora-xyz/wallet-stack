@@ -134,7 +134,10 @@ function* handlePreviouslyVerifiedPhoneNumber() {
         }
       }
     } else {
-      throw new Error(yield* call([response, 'text']))
+      // The body is already read above; a second read throws "Already read" and hides the status
+      throw new Error(
+        `Verified phone number lookup failed: ${response.status} ${JSON.stringify(result)}`
+      )
     }
   } catch (error) {
     Logger.warn(

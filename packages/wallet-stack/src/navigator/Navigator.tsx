@@ -6,6 +6,7 @@ import {
 } from '@react-navigation/native-stack'
 import * as React from 'react'
 import { Platform } from 'react-native'
+import { ReduceMotion } from 'react-native-reanimated'
 import AccountKeyEducation from 'src/account/AccountKeyEducation'
 import AccounSetupFailureScreen from 'src/account/AccountSetupFailureScreen'
 import GoldEducation from 'src/account/GoldEducation'
@@ -743,6 +744,11 @@ function RootStackScreen() {
         // take up the whole screen, it is no longer obvious that they are a bottom
         // sheet / how to navigate away
         maxDynamicContentSize: variables.height * 0.9,
+        // With the system reduce motion setting on (Android: "Remove animations"), the
+        // sheet keeps its first height when the content grows while it opens. It then
+        // never reports that it is open, so it also stays on screen after its route is
+        // removed and blocks the screen below.
+        overrideReduceMotion: ReduceMotion.Never,
         backgroundStyle: styles.bottomSheetBackground,
         handleIndicatorStyle: styles.bottomSheetHandleIndicator,
       }}
