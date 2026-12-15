@@ -26,6 +26,7 @@ import { walletAddressSelector } from 'src/web3/selectors'
 import { initializeAccountSuccess, saveSignedMessage } from './actions'
 
 const loggerErrorSpy = jest.spyOn(Logger, 'error')
+const loggerWarnSpy = jest.spyOn(Logger, 'warn')
 const mockedKeychain = jest.mocked(Keychain)
 
 const mockFetch = fetch as FetchMock
@@ -136,8 +137,19 @@ describe('generateSignedMessage', () => {
 })
 
 describe('initializeAccount', () => {
+  let delays: number[] = []
+  // Skips the retry delays and records them
+  const provideDelay = ({ fn, args }: { fn: any; args: any[] }, next: any) => {
+    if (fn.name === 'delayP') {
+      delays.push(args[0])
+      return null
+    }
+    return next()
+  }
+
   beforeEach(() => {
     mockFetch.resetMocks()
+    delays = []
   })
 
   it('should call createAccount when not restoring', async () => {
@@ -223,6 +235,95 @@ describe('initializeAccount', () => {
         [call(generateSignedMessage), undefined],
         [call(retrieveSignedMessage), 'some signed message'],
         [select(walletAddressSelector), '0xabc'],
+        { call: provideDelay },
+      ])
+      .put(initializeAccountSuccess())
+      .not.put.actionType(AccountActions.PHONE_NUMBER_VERIFICATION_COMPLETED)
+      .run()
+
+    // 5xx is retried, then the lookup gives up
+    expect(mockFetch).toHaveBeenCalledTimes(3)
+  })
+
+  it('should retry the lookup when it is rate limited and then store the phone number', async () => {
+    mockFetch
+      .mockResponseOnce(JSON.stringify({ message: 'Too many requests' }), {
+        status: 429,
+        headers: { 'Retry-After': '2' },
+      })
+      .mockResponseOnce(JSON.stringify({ data: { phoneNumbers: ['+31619123456'] } }))
+
+    await expectSaga(initializeAccountSaga)
+      .provide([
+        [select(choseToRestoreAccountSelector), true],
+        [call(generateSignedMessage), undefined],
+        [call(retrieveSignedMessage), 'some signed message'],
+        [select(walletAddressSelector), '0xabc'],
+        { call: provideDelay },
+      ])
+      .put(phoneNumberVerificationCompleted('+31619123456', '+31'))
+      .put(initializeAccountSuccess())
+      .run()
+
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+    expect(delays).toEqual([2000])
+  })
+
+  it('should retry a network error and then store the phone number', async () => {
+    mockFetch
+      .mockRejectOnce(new Error('Network request failed'))
+      .mockResponseOnce(JSON.stringify({ data: { phoneNumbers: ['+31619123456'] } }))
+
+    await expectSaga(initializeAccountSaga)
+      .provide([
+        [select(choseToRestoreAccountSelector), true],
+        [call(generateSignedMessage), undefined],
+        [call(retrieveSignedMessage), 'some signed message'],
+        [select(walletAddressSelector), '0xabc'],
+        { call: provideDelay },
+      ])
+      .put(phoneNumberVerificationCompleted('+31619123456', '+31'))
+      .put(initializeAccountSuccess())
+      .run()
+
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('should give up after repeated rate limits and still initialize the account', async () => {
+    mockFetch.mockResponse(JSON.stringify({ message: 'Too many requests' }), { status: 429 })
+
+    await expectSaga(initializeAccountSaga)
+      .provide([
+        [select(choseToRestoreAccountSelector), true],
+        [call(generateSignedMessage), undefined],
+        [call(retrieveSignedMessage), 'some signed message'],
+        [select(walletAddressSelector), '0xabc'],
+        { call: provideDelay },
+      ])
+      .put(initializeAccountSuccess())
+      .not.put.actionType(AccountActions.PHONE_NUMBER_VERIFICATION_COMPLETED)
+      .run()
+
+    expect(mockFetch).toHaveBeenCalledTimes(3)
+    // Exponential backoff, capped so onboarding is not blocked for long
+    expect(delays).toEqual([1000, 2000])
+    expect(loggerWarnSpy).toHaveBeenCalledWith(
+      'account/saga@importBackupPhraseSaga',
+      'Failed to lookup and store verified phone numbers for this wallet address',
+      new Error('Verified phone number lookup failed: 429 {"message":"Too many requests"}')
+    )
+  })
+
+  it('should not retry a client error', async () => {
+    mockFetch.mockResponse(JSON.stringify({ message: 'Unauthorized' }), { status: 401 })
+
+    await expectSaga(initializeAccountSaga)
+      .provide([
+        [select(choseToRestoreAccountSelector), true],
+        [call(generateSignedMessage), undefined],
+        [call(retrieveSignedMessage), 'some signed message'],
+        [select(walletAddressSelector), '0xabc'],
+        { call: provideDelay },
       ])
       .put(initializeAccountSuccess())
       .not.put.actionType(AccountActions.PHONE_NUMBER_VERIFICATION_COMPLETED)

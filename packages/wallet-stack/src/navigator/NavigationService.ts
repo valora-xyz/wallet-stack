@@ -233,6 +233,38 @@ export async function isBottomSheetVisible(screen: Screens) {
   return !!state?.routes.find((route: any) => route.name === screen)
 }
 
+// The bottom sheet navigator sets `snapToIndex` on a route when its sheet reports that it is open
+function isBottomSheetOpening(screen: Screens) {
+  const route: any = navigationRef.current
+    ?.getRootState()
+    ?.routes.find((route: any) => route.name === screen)
+  return !!route && route.snapToIndex == null
+}
+
+/**
+ * Waits until the bottom sheet of the screen reports that it is open, or until the timeout.
+ * Returns at once if the sheet is not shown or is already open.
+ */
+export async function waitForBottomSheetOpen(screen: Screens, timeoutMs: number) {
+  await ensureNavigator()
+  if (!isBottomSheetOpening(screen)) {
+    return
+  }
+  await new Promise<void>((resolve) => {
+    const done = () => {
+      clearTimeout(timer)
+      unsubscribe?.()
+      resolve()
+    }
+    const timer = setTimeout(done, timeoutMs)
+    const unsubscribe = navigationRef.current?.addListener('state', () => {
+      if (!isBottomSheetOpening(screen)) {
+        done()
+      }
+    })
+  })
+}
+
 /***
  * Navigates to the inital screen resetting the navigation stack by default
  * If called from a modal make sure to pass fromModal: true. Otherwise it will cause a null pointer dereference and subsequent app crash
