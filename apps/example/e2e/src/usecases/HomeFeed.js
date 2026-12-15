@@ -7,8 +7,11 @@ export default HomeFeed = () => {
     await waitForElementById('WalletHome')
     const items = await element(by.id('TransferFeedItem')).getAttributes()
 
-    // Tap top TransferFeedItem
-    await element(by.id('TransferFeedItem')).atIndex(0).tap()
+    // Tap the top TransferFeedItem read above. Match it by its label, not by index 0:
+    // a transaction from another e2e job can add a new item at the top in between.
+    await element(by.id('TransferFeedItem').and(by.label(items.elements[0].label)))
+      .atIndex(0)
+      .tap()
 
     // Assert on text based on elements returned earlier. Android's aggregated label
     // joins fields with `, ` while iOS uses spaces — split on both.
