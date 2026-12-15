@@ -148,6 +148,12 @@ const setIosPermissions = async ({ notifications, ...others }) => {
 }
 
 export const reloadReactNative = async () => {
+  // On Android, Detox's reload leaks views of the old React tree (see navigateToHome). A stale
+  // screen can then cover the new one and take its taps. A relaunch also restarts the JS app.
+  if (device.getPlatform() === 'android') {
+    await launchApp()
+    return
+  }
   await retry(
     async () => {
       try {
