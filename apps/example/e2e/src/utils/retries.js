@@ -38,14 +38,20 @@ export const launchApp = async (customArgs = {}) => {
       await device.installApp()
     }
     await setIosPermissions(permissions)
-    launchArgs = args
+    // The app was just installed, so it does not run. Detox would still terminate it first, and
+    // that `simctl terminate` right after the SpringBoard restart always failed with "SpringBoard
+    // probably crashed" in CI; sometimes Detox's retry of it then hung for minutes.
+    launchArgs = { ...args, newInstance: false }
   }
 
+  let attempt = 0
   await retry(
     async () => {
       try {
         const attemptStart = Date.now()
-        await withTimeout(device.launchApp(launchArgs), LAUNCH_ATTEMPT_TIMEOUT_MS, killHungApp)
+        // A later attempt follows a hung launch: let Detox terminate that app first
+        const args = attempt++ === 0 ? launchArgs : { ...launchArgs, newInstance: true }
+        await withTimeout(device.launchApp(args), LAUNCH_ATTEMPT_TIMEOUT_MS, killHungApp)
         // eslint-disable-next-line no-console
         console.log(`launchApp took ${Math.round((Date.now() - attemptStart) / 1000)} s`)
       } catch (error) {
@@ -62,31 +68,47 @@ export const launchApp = async (customArgs = {}) => {
 // Jest timeout; give up on the attempt sooner and launch again
 const LAUNCH_ATTEMPT_TIMEOUT_MS = 90 * 1000
 
+const pendingTimers = new Set()
+
+// When Jest times out the hook, the attempt is still pending. Its timer must not fire after the
+// spec file ends: `device` is gone then, and the error fails the next spec file.
+export const clearLaunchTimers = () => {
+  pendingTimers.forEach(clearTimeout)
+  pendingTimers.clear()
+}
+
 const withTimeout = (promise, ms, onTimeout) => {
   let timer
   const timeout = new Promise((_, reject) => {
     timer = setTimeout(async () => {
+      pendingTimers.delete(timer)
       await onTimeout()
       reject(new Error(`no answer within ${ms / 1000} s`))
     }, ms)
+    pendingTimers.add(timer)
   })
   // The abandoned launch can still reject later; that must not be an unhandled rejection
   promise.catch(() => {})
-  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
+  return Promise.race([promise, timeout]).finally(() => {
+    clearTimeout(timer)
+    pendingTimers.delete(timer)
+  })
 }
 
 // A hung `simctl launch` blocks every later simctl call for the app (terminate, uninstall) until
 // the app process ends: in CI they waited 67 to 300 s. Simulator apps are host processes, so kill
-// it here; the hung launch then returns and the next attempt starts clean.
+// it here; the hung launch then returns and the next attempt starts clean. A hung `simctl
+// terminate` has no app process to kill, so also kill the simctl calls for the app.
 const killHungApp = async () => {
   if (device.getPlatform() !== 'ios') return
-  await execFileAsync('pkill', [
-    '-9',
-    '-f',
+  for (const pattern of [
     `/Devices/${device.id}/data/Containers/Bundle/Application/`,
-  ]).catch(
-    () => {} // exit code 1: no such process
-  )
+    `simctl (launch|terminate) ${device.id} ${BUNDLE_ID}`,
+  ]) {
+    await execFileAsync('pkill', ['-9', '-f', pattern]).catch(
+      () => {} // exit code 1: no such process
+    )
+  }
 }
 
 const simctl = (...args) => execFileAsync('xcrun', ['simctl', ...args], { timeout: 60_000 })

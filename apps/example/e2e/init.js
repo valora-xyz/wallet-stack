@@ -1,5 +1,5 @@
 import { hasRestoredAccount } from './src/utils/appState'
-import { APP_PERMISSIONS, launchApp } from './src/utils/retries'
+import { APP_PERMISSIONS, clearLaunchTimers, launchApp } from './src/utils/retries'
 
 beforeAll(async () => {
   // Start from a fresh install, unless the previous spec file left a restored account in the app
@@ -10,4 +10,8 @@ beforeAll(async () => {
     await device.installApp()
   }
   await launchApp(install ? { permissions: APP_PERMISSIONS } : {})
+})
+
+afterAll(() => {
+  clearLaunchTimers()
 })
