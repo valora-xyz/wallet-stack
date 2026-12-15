@@ -34,7 +34,8 @@ const watchForBackground = (timeoutMs = 60_000) => {
     '--style',
     'compact',
     '--predicate',
-    'process == "wallet" AND subsystem == "com.apple.UIKit" AND eventMessage BEGINSWITH "Will add backgroundTask with taskName: DetoxBackground"',
+    // The process is the app executable, named by Expo after the app name "Valora (dev)"
+    'process == "Valoradev" AND subsystem == "com.apple.UIKit" AND eventMessage BEGINSWITH "Will add backgroundTask with taskName: DetoxBackground"',
   ])
   let onStarted
   const started = new Promise((resolve) => (onStarted = resolve))
