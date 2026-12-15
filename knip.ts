@@ -12,6 +12,10 @@ const config: KnipConfig = {
         'typecheck', // used in workflows to typecheck the example app
         'build:plugin', // used in postinstall script
         'ts-node', // used in workflows run by github actions from the example app dir
+        // used in workflows run from the apps/valora dir
+        'expo',
+        'sync-eas-node-version',
+        'scripts/generate-release-notes.ts',
       ],
       ignoreDependencies: [
         '@actions/github', // used in workflows
