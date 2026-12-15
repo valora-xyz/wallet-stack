@@ -16,7 +16,9 @@ import { Token } from './types'
 
 export async function checkBalance(
   address: Address,
-  minBalance = 10,
+  // A full e2e run uses a small fraction of 1 CELO in gas and sends amounts of 0.01.
+  // The old default of 10 blocked runs while the wallets still had 9 CELO.
+  minBalance = 2,
   tokenSymbols: string[] = REFILL_TOKENS
 ) {
   const balance = (await getCeloTokensBalance(address)) ?? {}
