@@ -1,6 +1,6 @@
 import { navigateToHome } from '../utils/navigation'
 import { launchApp } from '../utils/retries'
-import { isElementVisible, waitForElementById } from '../utils/utils'
+import { isElementVisible, scrollUntilVisible, waitForElementById } from '../utils/utils'
 
 export default offRamps = () => {
   beforeAll(async () => {
@@ -9,7 +9,10 @@ export default offRamps = () => {
   beforeEach(async () => {
     await navigateToHome()
     await waitForElementById('HomeActionsCarousel')
-    await element(by.id('HomeActionsCarousel')).scrollTo('right')
+    await scrollUntilVisible('HomeActionsCarousel', 'HomeAction-Withdraw', {
+      direction: 'right',
+      step: 200,
+    })
     await waitForElementById('HomeAction-Withdraw')
     await element(by.id('HomeAction-Withdraw')).tap()
   })

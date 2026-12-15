@@ -1,6 +1,6 @@
 import { WALLET_12_WORDS_ADDRESS, WALLET_ADDRESS } from '../utils/consts'
 import { launchApp } from '../utils/retries'
-import { enterPinUi, scrollIntoView, waitForElementById } from '../utils/utils'
+import { enterPinUi, scrollIntoView, scrollUntilVisible, waitForElementById } from '../utils/utils'
 
 export default RestoreAccountOnboarding = () => {
   beforeEach(async () => {
@@ -18,7 +18,7 @@ export default RestoreAccountOnboarding = () => {
       await element(by.id('RestoreAccountButton')).tap()
 
       // accept terms
-      await element(by.id('scrollView')).scrollTo('bottom')
+      await scrollUntilVisible('scrollView', 'AcceptTermsButton')
       await expect(element(by.id('AcceptTermsButton'))).toBeVisible()
       await element(by.id('AcceptTermsButton')).tap()
 

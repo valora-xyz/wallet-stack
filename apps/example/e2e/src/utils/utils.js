@@ -70,6 +70,24 @@ export async function isElementVisible(elementId, index) {
   }
 }
 
+// Scrolls a fixed distance at a time until the element is visible, at most maxScrolls times.
+// Detox's scrollTo(edge) can wait forever on iOS: its scroll-to-edge loop and touch wait have
+// no time limit, so the action never returns and every later test in the spec times out.
+export async function scrollUntilVisible(
+  scrollViewId,
+  elementId,
+  { direction = 'down', step = 400, maxScrolls = 15 } = {}
+) {
+  for (let i = 0; i < maxScrolls && !(await isElementVisible(elementId)); i++) {
+    try {
+      await element(by.id(scrollViewId)).scroll(step, direction)
+    } catch {
+      // At the edge: nothing more to scroll
+      break
+    }
+  }
+}
+
 /**
  * Waits until one of the elements is visible
  * @param {string[]} testIDs - The elements to wait for by testID, checked in this order.
@@ -135,7 +153,7 @@ export async function quickOnboarding({
 
     // Accept Terms - if present
     try {
-      await element(by.id('scrollView')).scrollTo('bottom')
+      await scrollUntilVisible('scrollView', 'AcceptTermsButton')
       await expect(element(by.id('AcceptTermsButton'))).toBeVisible()
       await element(by.id('AcceptTermsButton')).tap()
     } catch {}

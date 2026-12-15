@@ -1,6 +1,12 @@
 import { launchApp } from '../utils/retries'
 import { navigateToSecurity } from '../utils/navigation'
-import { enterPinUi, quickOnboarding, waitForElementById, sleep } from '../utils/utils'
+import {
+  enterPinUi,
+  quickOnboarding,
+  scrollUntilVisible,
+  sleep,
+  waitForElementById,
+} from '../utils/utils'
 
 import jestExpect from 'expect'
 
@@ -49,7 +55,7 @@ export default NewAccountOnboarding = () => {
     await waitForElementById('CreateAccountButton', { tap: true })
 
     // Accept Terms
-    await element(by.id('scrollView')).scrollTo('bottom')
+    await scrollUntilVisible('scrollView', 'AcceptTermsButton')
     await expect(element(by.id('AcceptTermsButton'))).toBeVisible()
     await element(by.id('AcceptTermsButton')).tap()
 
