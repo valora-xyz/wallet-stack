@@ -253,12 +253,13 @@ function TokenBottomSheet({
   }, [searchTerm, tokens, activeFilters])
 
   useEffect(() => {
-    // Scroll to top when the token list changes (e.g. when there are new
-    // filters and search terms applied)
+    // Scroll to top when new filters or search terms are applied. Not on any
+    // token list change: balances refresh every few seconds and the list
+    // would jump back to the top while the user scrolls it.
     if (tokenList.length > 0) {
       tokenListRef.current?.scrollToOffset({ offset: 0, animated: true })
     }
-  }, [tokenList])
+  }, [searchTerm, activeFilters])
 
   const handleMeasureHeader = (event: { nativeEvent: { layout: { height: number } } }) => {
     setHeaderHeight(event.nativeEvent.layout.height)
@@ -388,6 +389,10 @@ const styles = StyleSheet.create({
   // so avoid adding padding/margin to it, or min/max height
   container: {
     flex: 1,
+    // With dynamic sizing, the first layout measures the full list height. Yoga
+    // keeps that as the flex basis after the sheet gets its height, and flex: 1
+    // alone does not shrink, so the list could stay taller than the sheet.
+    flexShrink: 1,
   },
   searchInput: {
     marginTop: Spacing.Regular16,
