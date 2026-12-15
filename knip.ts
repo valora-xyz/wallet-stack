@@ -48,6 +48,29 @@ const config: KnipConfig = {
         '@tsconfig/node-lts', // used in e2e/tsconfig.json
       ],
     },
+    'apps/valora': {
+      entry: [
+        'index.tsx!',
+        'app.config.js!',
+        'metro.config.js!',
+        'react-native.config.js!',
+        'plugins/**/*.{js,ts}',
+        'scripts/**/*.{js,ts}',
+      ],
+      ignoreDependencies: [
+        '@babel/core', // needed for react-native
+        'babel-preset-expo', // not listed in package.json so we use the version used by expo
+        // used by expo through app.config.js
+        'expo-build-properties',
+        'expo-dev-client',
+        'expo-font',
+        'expo-splash-screen',
+        'expo-status-bar',
+      ],
+      ignoreBinaries: [
+        'eas', // Expo Application Services
+      ],
+    },
     'packages/wallet-stack': {
       entry: ['index.js!', 'metro-config.js!', './scripts/**/*.js'],
       project: ['src/**/*.ts!', 'src/**/*.tsx!', 'src/**/*.js!'],

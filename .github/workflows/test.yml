@@ -53,3 +53,29 @@ jobs:
       - name: Typecheck
         run: yarn typecheck
         working-directory: apps/example
+  apps-valora:
+    name: apps/valora
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/yarn-install
+      - name: Typecheck
+        run: yarn typecheck
+        working-directory: apps/valora
+      - name: Lint
+        run: yarn lint
+        working-directory: apps/valora
+      - name: Check the EAS Node.js version
+        run: |
+          yarn sync-eas-node-version
+          # If this fails, run `yarn sync-eas-node-version` in apps/valora and commit eas.json
+          git diff --exit-code eas.json
+        working-directory: apps/valora
+      # Proves that the app resolves the framework from the workspace
+      - name: Bundle the Android JavaScript
+        run: >-
+          yarn expo export:embed --platform android --dev false
+          --entry-file apps/valora/index.tsx
+          --bundle-output "$RUNNER_TEMP/index.android.bundle"
+          --assets-dest "$RUNNER_TEMP/res"
+        working-directory: apps/valora

@@ -1,4 +1,6 @@
 module.exports = {
+  // The root config lints packages/wallet-stack; this app has its own rules
+  root: true,
   extends: ['@valora/eslint-config-typescript'],
   plugins: ['jsx-expressions'],
   parserOptions: {

@@ -43,11 +43,7 @@ const App = createApp({
   screens: {
     tabs: ({ defaultTabs }) => {
       return {
-        screens: [
-          defaultTabs.wallet,
-          defaultTabs.activity,
-          defaultTabs.discover,
-        ],
+        screens: [defaultTabs.wallet, defaultTabs.activity, defaultTabs.discover],
         initialScreen: 'activity',
       }
     },

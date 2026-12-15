@@ -9,14 +9,11 @@ const APP_REGISTRY_NAME = 'Valora'
 
 // Firebase credentials
 const GOOGLE_SERVICE_INFO_PLIST =
-  process.env.GOOGLE_SERVICE_INFO_PLIST ??
-  `${process.env.PWD}/.eas/.env/GOOGLE_SERVICES_PLIST`
+  process.env.GOOGLE_SERVICE_INFO_PLIST ?? `${process.env.PWD}/.eas/.env/GOOGLE_SERVICES_PLIST`
 const GOOGLE_SERVICES_JSON =
-  process.env.GOOGLE_SERVICES_JSON ??
-  `${process.env.PWD}/.eas/.env/GOOGLE_SERVICES_JSON`
+  process.env.GOOGLE_SERVICES_JSON ?? `${process.env.PWD}/.eas/.env/GOOGLE_SERVICES_JSON`
 const firebaseEnabled =
-  fs.existsSync(GOOGLE_SERVICE_INFO_PLIST) &&
-  fs.existsSync(GOOGLE_SERVICES_JSON)
+  fs.existsSync(GOOGLE_SERVICE_INFO_PLIST) && fs.existsSync(GOOGLE_SERVICES_JSON)
 
 module.exports = () => {
   const appVariant = process.env.APP_VARIANT ?? 'mainnet-dev'
@@ -75,14 +72,12 @@ module.exports = () => {
         bundleIdentifier: bundleId,
         associatedDomains: ['applinks:vlra.app', 'applinks:valoraapp.com'],
         infoPlist: {
-          NSCameraUsageDescription:
-            'Connecting your camera allows you to scan codes for payments.',
+          NSCameraUsageDescription: 'Connecting your camera allows you to scan codes for payments.',
           NSContactsUsageDescription:
             'Adding your contacts makes it easy to send and request payments with your friends.',
           NSPhotoLibraryAddUsageDescription:
             'Connecting your photo library allows you to save your code to your photos.',
-          NSPhotoLibraryUsageDescription:
-            'This is required for you to choose a profile picture.',
+          NSPhotoLibraryUsageDescription: 'This is required for you to choose a profile picture.',
           NSUserTrackingUsageDescription:
             'We use the advertising identifier to accurately attribute app installs from ad campaigns.',
           NSFaceIDUsageDescription:

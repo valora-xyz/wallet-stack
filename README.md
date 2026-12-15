@@ -57,6 +57,8 @@ Visit our [Getting Started Guide](docs/getting-started.md) for detailed instruct
 
 Check out our example app in the `apps/example` directory for a complete implementation showcasing the framework's capabilities.
 
+The Valora app lives in `apps/valora`. It uses the framework from this repository through the Yarn workspace.
+
 ## Development Environment
 
 The framework requires a native development environment:

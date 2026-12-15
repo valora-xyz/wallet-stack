@@ -1,4 +1,4 @@
-name: Release - Nightly
+name: Valora - Release Nightly
 
 on:
   workflow_dispatch:
@@ -8,6 +8,9 @@ on:
   schedule:
     - cron: '0 3 * * *'
 
+permissions:
+  contents: write # to move the valora-nightly tag
+
 jobs:
   check-date:
     runs-on: ubuntu-latest
@@ -15,26 +18,39 @@ jobs:
     outputs:
       should-run: ${{ steps.should-run.outputs.should-run }}
       latest-commit-hash: ${{ steps.latest-commit-hash.outputs.latest-commit-hash }}
+      secrets-available: ${{ steps.secrets-available.outputs.available }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: latest-commit-hash
         name: Print latest commit
-        run: echo $(git rev-parse HEAD) && echo "latest-commit-hash=$(git rev-parse HEAD)" >> $GITHUB_OUTPUT
+        run: git rev-parse HEAD && echo "latest-commit-hash=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - id: should-run
         continue-on-error: true
         name: Check latest commit is less than a day
         if: ${{ github.event_name == 'schedule' }}
-        run: test -z $(git rev-list --after="24 hours" $(git rev-parse HEAD)) && echo "should-run=false" >> $GITHUB_OUTPUT
+        run: test -z "$(git rev-list --after="24 hours" HEAD)" && echo "should-run=false" >> "$GITHUB_OUTPUT"
+      # Skip the build until the release secret exists in this repository
+      - id: secrets-available
+        name: Check the release secret
+        env:
+          GCP_KEY: ${{ secrets.GCP_MAINNET_RELEASE_AUTOMATION_SERVICE_ACCOUNT_KEY }}
+        run: |
+          if [ -n "$GCP_KEY" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::GCP_MAINNET_RELEASE_AUTOMATION_SERVICE_ACCOUNT_KEY is not set, skipping the nightly build"
+            echo "available=false" >> "$GITHUB_OUTPUT"
+          fi
 
   trigger-expo-eas-nightly:
     runs-on: ubuntu-latest
     needs: check-date
-    if: ${{ needs.check-date.outputs.should-run != 'false' }}
+    if: ${{ needs.check-date.outputs.should-run != 'false' && needs.check-date.outputs.secrets-available == 'true' }}
     name: Trigger Expo EAS nightly build
     steps:
       - name: Checkout code
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Fetch all history for all tags and branches
           fetch-depth: 0
@@ -55,19 +71,23 @@ jobs:
           ssh-private-key: ${{ steps.google-secrets.outputs.BOT_SSH_KEY }}
       - uses: ./.github/actions/yarn-install
       - name: Generate release notes
+        working-directory: apps/valora
         run: |
-          RELEASE_NOTES=$(yarn --silent ts-node scripts/generate-release-notes.ts --lastTag tags/nightly --toRef ${{ needs.check-date.outputs.latest-commit-hash }} --verbose false)
-          echo -e "RELEASE_NOTES<<EOF\n$RELEASE_NOTES\nEOF" >> $GITHUB_ENV
+          # The first run has no valora-nightly tag yet; then use the last 20 commits
+          LAST_TAG=tags/valora-nightly
+          git rev-parse -q --verify "refs/tags/valora-nightly" >/dev/null || LAST_TAG="${{ needs.check-date.outputs.latest-commit-hash }}~20"
+          RELEASE_NOTES=$(yarn --silent ts-node scripts/generate-release-notes.ts --lastTag "$LAST_TAG" --toRef ${{ needs.check-date.outputs.latest-commit-hash }} --verbose false)
+          echo -e "RELEASE_NOTES<<EOF\n$RELEASE_NOTES\nEOF" >> "$GITHUB_ENV"
       # This will trigger the EAS build
       - name: Update nightly tag
         run: |
-          git tag -f nightly "${{ needs.check-date.outputs.latest-commit-hash }}"
-          git push origin --force tags/nightly
+          git tag -f valora-nightly "${{ needs.check-date.outputs.latest-commit-hash }}"
+          git push origin --force tags/valora-nightly
       - name: Build notification
         uses: edge/simple-slack-notify@d841831738af1d83ecc27186e722322145c21488 # v1.1.2
         with:
           status: success
-          success_text: '🚀 Nightly EAS build has been triggered and should be available shortly! 🥳'
+          success_text: '🚀 Valora nightly EAS build has been triggered and should be available shortly! 🥳'
           # the RELEASE_NOTES are generated in the previous step
           fields: |
             [

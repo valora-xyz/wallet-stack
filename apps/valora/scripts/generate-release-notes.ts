@@ -43,10 +43,11 @@ function getLastTag(): string {
   // Note: We can't use `git describe --tags --abbrev=0` because that returns the latest tag that is a direct ancestor of the current branch
   // But patch releases are not direct ancestors
   const result = shell.exec(
-    'git tag --sort=-v:refname | grep -E "^.*[0-9]+\\.[0-9]+\\.[0-9]+" | head -n 1',
+    // Only Valora app tags; the monorepo also has wallet-stack@x.y.z tags
+    'git tag --sort=-v:refname | grep -E "^valora-v[0-9]+\\.[0-9]+\\.[0-9]+$" | head -n 1',
     {
       silent: true,
-    },
+    }
   )
   if (result.code !== 0) {
     console.error(chalk.red('Error fetching last tag:', result.stderr))
@@ -69,10 +70,7 @@ function getCommits(lastTag: string, toRef: string): Commit[] {
   if (process.platform === 'darwin') {
     reverseCommand = 'tail -r'
   }
-  const result = shell.exec(
-    `git rev-list ${range} --oneline | ${reverseCommand}`,
-    { silent: true },
-  )
+  const result = shell.exec(`git rev-list ${range} --oneline | ${reverseCommand}`, { silent: true })
 
   if (result.code !== 0) {
     console.error(chalk.red('Error fetching git commits:', result.stderr))
@@ -169,24 +167,14 @@ function main() {
     if (lastMainTag !== lastTag) {
       const possibleCherryPickedCommits = getCommits(lastMainTag, lastTag)
       const possibleCherryPickedMessages = new Set(
-        possibleCherryPickedCommits.map((commit) => commit.message),
+        possibleCherryPickedCommits.map((commit) => commit.message)
       )
       const cherryPickedCommits = commits.filter((commit) =>
-        possibleCherryPickedMessages.has(commit.message),
+        possibleCherryPickedMessages.has(commit.message)
       )
-      commits = commits.filter(
-        (commit) => !possibleCherryPickedMessages.has(commit.message),
-      )
-      log(
-        chalk.yellow(
-          `Possible cherry-picked commits: ${possibleCherryPickedCommits.length}`,
-        ),
-      )
-      log(
-        chalk.yellow(
-          `Skipping ${cherryPickedCommits.length} cherry-picked commits`,
-        ),
-      )
+      commits = commits.filter((commit) => !possibleCherryPickedMessages.has(commit.message))
+      log(chalk.yellow(`Possible cherry-picked commits: ${possibleCherryPickedCommits.length}`))
+      log(chalk.yellow(`Skipping ${cherryPickedCommits.length} cherry-picked commits`))
       cherryPickedCommits.forEach((commit) => {
         log(chalk.yellow(`  ${commit.hash} ${commit.message}`))
       })

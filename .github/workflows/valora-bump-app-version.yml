@@ -1,4 +1,4 @@
-name: Bump App Version
+name: Valora - Bump App Version
 
 on:
   workflow_dispatch:
@@ -12,24 +12,42 @@ permissions:
   pull-requests: write
 
 concurrency:
-  group: bump-app-version
+  group: valora-bump-app-version
   cancel-in-progress: false
 
 jobs:
   bump-app-version:
     runs-on: ubuntu-latest
+    env:
+      VALORA_ACTIONS_APP_ID: ${{ vars.VALORA_ACTIONS_APP_ID }}
+      HAS_PRIVATE_KEY: ${{ secrets.VALORA_ACTIONS_PRIVATE_KEY != '' }}
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      # Skip until the valora-actions app is set up for this repository
+      - name: Check the valora-actions app credentials
+        id: credentials
+        run: |
+          if [ -n "$VALORA_ACTIONS_APP_ID" ] && [ "$HAS_PRIVATE_KEY" = "true" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::VALORA_ACTIONS_APP_ID or VALORA_ACTIONS_PRIVATE_KEY is not set, skipping the version bump"
+            echo "available=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.credentials.outputs.available == 'true'
         with:
           ref: main
       - uses: ./.github/actions/yarn-install
+        if: steps.credentials.outputs.available == 'true'
       - name: Generate Valora Actions Token
+        if: steps.credentials.outputs.available == 'true'
         id: valora-actions-token
         uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
         with:
           app-id: ${{ vars.VALORA_ACTIONS_APP_ID }}
           private-key: ${{ secrets.VALORA_ACTIONS_PRIVATE_KEY }}
       - name: Bump App Version
+        if: steps.credentials.outputs.available == 'true'
+        working-directory: apps/valora
         env:
           VALORA_ACTIONS_TOKEN: ${{ steps.valora-actions-token.outputs.token }}
           GITHUB_ACTIONS_TOKEN: ${{ github.token }}
@@ -46,9 +64,9 @@ jobs:
           yarn version --no-git-tag-version --minor
           VERSION="$(node -p "require('./package.json').version")"
 
-          # Verify only package.json was modified
+          # Verify only the app package.json was modified
           CHANGED_FILES=$(git diff --name-only)
-          if [[ "$CHANGED_FILES" != "package.json" ]]; then
+          if [[ "$CHANGED_FILES" != "apps/valora/package.json" ]]; then
             echo "Unexpected files modified: $CHANGED_FILES"
             exit 1
           fi
@@ -59,14 +77,14 @@ jobs:
             exit 0
           fi
 
-          git commit -m "chore: bump app version to ${VERSION}"
+          git commit -m "chore(valora): bump app version to ${VERSION}"
           git push --set-upstream origin "$BRANCH"
 
           PR_URL="$(GH_TOKEN="$VALORA_ACTIONS_TOKEN" gh pr create \
             --repo "$GITHUB_REPOSITORY" \
             --base main \
             --head "$BRANCH" \
-            --title "chore: bump app version to ${VERSION}" \
+            --title "chore(valora): bump app version to ${VERSION}" \
             --body "")"
 
           GH_TOKEN="$VALORA_ACTIONS_TOKEN" gh pr merge --auto --squash "$PR_URL" --repo "$GITHUB_REPOSITORY"
