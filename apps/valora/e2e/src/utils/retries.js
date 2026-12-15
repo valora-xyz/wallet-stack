@@ -5,7 +5,7 @@ import { promisify } from 'util'
 import { forgetRestoredAccount } from './appState'
 
 const execFileAsync = promisify(execFile)
-const BUNDLE_ID = 'xyz.wallet.example'
+const BUNDLE_ID = 'co.clabs.valora.dev'
 
 export const APP_PERMISSIONS = { notifications: 'YES', contacts: 'YES', camera: 'YES' }
 

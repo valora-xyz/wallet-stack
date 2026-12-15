@@ -7,11 +7,15 @@ const config: KnipConfig = {
       ignoreBinaries: [
         // Maybe we can remove these once we upgrade knip?
         // See https://github.com/webpro-nl/knip/issues/735
-        'e2e:prebuild', // used in workflows to build the example app
-        'e2e:build:android-release', // used in workflows to build the example app
+        'e2e:prebuild', // used in workflows to build the Valora app for e2e
+        'e2e:build:android-release', // used in workflows to build the Valora app for e2e
         'typecheck', // used in workflows to typecheck the example app
         'build:plugin', // used in postinstall script
-        'ts-node', // used in workflows run by github actions from the example app dir
+        'ts-node', // used in workflows run by github actions from the Valora app dir
+        // used in workflows run from the apps/valora dir
+        'expo',
+        'sync-eas-node-version',
+        'scripts/generate-release-notes.ts',
       ],
       ignoreDependencies: [
         '@actions/github', // used in workflows
@@ -26,26 +30,42 @@ const config: KnipConfig = {
       ],
     },
     'apps/example': {
-      entry: [
-        'index.tsx!',
-        'metro.config.js!',
-        'detox.config.js!',
-        'react-native.config.js!',
-        'plugins/**/*.{js,ts}',
-        'e2e/**/*.{js,ts}',
-      ],
+      entry: ['index.tsx!', 'metro.config.js!', 'react-native.config.js!', 'plugins/**/*.{js,ts}'],
       ignoreDependencies: [
         '@babel/core', // needed for react-native
         // TODO: these ignores should be unnecessary once we use a recent version of knip with th expo plugin
         // See https://github.com/webpro-nl/knip/pull/879
         'expo-build-properties', // used in app.json
         'expo-dev-client', // used in app.json
-        '@config-plugins/detox', // used in app.json
         'babel-preset-expo', // not listed in package.json so we use the version used by expo
-        'ts-node', // used in workflows run by github actions from the example app dir
-        '@walletconnect/core', // used in e2e tests via @walletconnect/sign-client
         'tslib', // for some reason this is triggered after applying multiple tsconfigs to "extends" of apps/example/tsconfig.json
+      ],
+    },
+    'apps/valora': {
+      entry: [
+        'index.tsx!',
+        'app.config.js!',
+        'metro.config.js!',
+        'react-native.config.js!',
+        'detox.config.js!',
+        'plugins/**/*.{js,ts}',
+        'scripts/**/*.{js,ts}',
+        'e2e/**/*.{js,ts}',
+      ],
+      ignoreDependencies: [
+        '@babel/core', // needed for react-native
+        'babel-preset-expo', // not listed in package.json so we use the version used by expo
+        '@config-plugins/detox', // used by plugins/withConditionalDetox.js
+        '@walletconnect/core', // used in e2e tests via @walletconnect/sign-client
         '@tsconfig/node-lts', // used in e2e/tsconfig.json
+        // used by expo through app.config.js
+        'expo-build-properties',
+        'expo-dev-client',
+        'expo-font',
+        'expo-splash-screen',
+      ],
+      ignoreBinaries: [
+        'eas', // Expo Application Services
       ],
     },
     'packages/wallet-stack': {
@@ -58,7 +78,7 @@ const config: KnipConfig = {
         'jest-snapshot',
         'react-native-kill-packager',
         'typescript-json-schema', // helps manage redux state migrations
-        'ts-node', // used in workflows run by github actions from the example app dir
+        'ts-node', // used in workflows run by github actions from the Valora app dir
         '@types/jest',
         '@tsconfig/node-lts', // used in plugin/tsconfig.json
       ],

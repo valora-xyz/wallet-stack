@@ -1,4 +1,5 @@
-const iosName = 'wallet'
+// Expo derives the iOS project name from the app name "Valora (dev)"
+const iosName = 'Valoradev'
 const derivedDataPath = 'ios/build'
 const sdk = 'iphonesimulator'
 

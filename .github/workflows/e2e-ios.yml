@@ -36,7 +36,7 @@ jobs:
         # plugins, app config. Computed before the prebuild, with the same environment.
         id: fingerprint
         run: echo "hash=$(npx @expo/fingerprint fingerprint:generate --platform ios | jq -r .hash)" >> "$GITHUB_OUTPUT"
-        working-directory: apps/example
+        working-directory: apps/valora
         env:
           EXPO_PUBLIC_WALLET_STACK_E2E: true
       # The native build of the app for this fingerprint. Also keyed on the build commands
@@ -45,9 +45,9 @@ jobs:
         id: app-cache
         with:
           path: |
-            apps/example/ios/build/Build/Products/Release-iphonesimulator/wallet.app
-            apps/example/ios/Pods/hermes-engine/destroot/bin/hermesc
-          key: ios-app-${{ runner.arch }}-xcode-16.4-${{ steps.fingerprint.outputs.hash }}-${{ hashFiles('.github/workflows/e2e-ios.yml', 'apps/example/detox.config.js', 'patches/**') }}
+            apps/valora/ios/build/Build/Products/Release-iphonesimulator/Valoradev.app
+            apps/valora/ios/Pods/hermes-engine/destroot/bin/hermesc
+          key: ios-app-${{ runner.arch }}-xcode-16.4-${{ steps.fingerprint.outputs.hash }}-${{ hashFiles('.github/workflows/e2e-ios.yml', 'apps/valora/detox.config.js', 'patches/**') }}
       - name: Reuse native build
         # Only the JavaScript changed: bundle it into the cached app. On any error, do the full build.
         id: reuse
@@ -103,14 +103,14 @@ jobs:
       - name: Prebuild
         if: steps.full.outputs.build == 'true'
         run: yarn run e2e:prebuild
-        working-directory: apps/example
+        working-directory: apps/valora
       - name: Create Detox Build
         if: steps.full.outputs.build == 'true'
         run: |
           ccache --zero-stats
           yarn run e2e:build:ios-release
           ccache --show-stats
-        working-directory: apps/example
+        working-directory: apps/valora
       # Caches saved on other refs are not visible to pull requests, so only main saves
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: steps.full.outputs.build == 'true' && github.ref == 'refs/heads/main' && steps.ccache.outputs.cache-hit != 'true'
@@ -127,13 +127,13 @@ jobs:
         if: steps.full.outputs.build == 'true' && steps.app-cache.outputs.cache-hit != 'true' && github.event_name != 'merge_group'
         with:
           path: |
-            apps/example/ios/build/Build/Products/Release-iphonesimulator/wallet.app
-            apps/example/ios/Pods/hermes-engine/destroot/bin/hermesc
+            apps/valora/ios/build/Build/Products/Release-iphonesimulator/Valoradev.app
+            apps/valora/ios/Pods/hermes-engine/destroot/bin/hermesc
           key: ${{ steps.app-cache.outputs.cache-primary-key }}
       - name: Pack app
         if: ${{ !inputs.build-only }}
         # tar keeps the file modes that the artifact zip drops
-        run: tar -czf "$RUNNER_TEMP/app.tgz" -C apps/example/ios/build/Build/Products Release-iphonesimulator/wallet.app
+        run: tar -czf "$RUNNER_TEMP/app.tgz" -C apps/valora/ios/build/Build/Products Release-iphonesimulator/Valoradev.app
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !inputs.build-only }}
         with:
@@ -245,7 +245,7 @@ jobs:
       - name: Build Detox framework cache
         # The Detox postinstall script builds it, but it does not run when node_modules comes from the cache
         run: yarn detox build-framework-cache --detox
-        working-directory: apps/example
+        working-directory: apps/valora
       - name: Wait for the app build
         env:
           GH_TOKEN: ${{ github.token }}
@@ -266,8 +266,8 @@ jobs:
           path: ${{ runner.temp }}
       - name: Unpack app
         run: |
-          mkdir -p apps/example/ios/build/Build/Products
-          tar -xzf "$RUNNER_TEMP/app.tgz" -C apps/example/ios/build/Build/Products
+          mkdir -p apps/valora/ios/build/Build/Products
+          tar -xzf "$RUNNER_TEMP/app.tgz" -C apps/valora/ios/build/Build/Products
       - name: Wait for simulator
         run: |
           while [ ! -f "$RUNNER_TEMP/simulator-status" ]; do sleep 5; done
@@ -276,7 +276,7 @@ jobs:
           exit "$(cat "$RUNNER_TEMP/simulator-status")"
       - name: Check E2E wallet balance
         run: NODE_OPTIONS='--unhandled-rejections=strict' yarn ts-node ./e2e/scripts/check-e2e-wallet-balance.ts
-        working-directory: apps/example
+        working-directory: apps/valora
       - name: Run Detox
         # Videos only in a re-run with debug logging: Detox records every test and drops the videos
         # of the tests that pass, which takes CPU from the simulator
@@ -300,7 +300,7 @@ jobs:
             $(printf 'e2e/src/%s.spec.js ' $SPECS) \
             2>&1 | tee e2e/artifacts/detox.log
         shell: bash
-        working-directory: apps/example
+        working-directory: apps/valora
         timeout-minutes: 120
         env:
           SPECS: ${{ matrix.specs }}
@@ -317,7 +317,7 @@ jobs:
       - name: List the tests that passed after a retry
         if: always()
         continue-on-error: true
-        run: .github/scripts/e2e-retry-summary.sh apps/example/e2e/artifacts/detox.log
+        run: .github/scripts/e2e-retry-summary.sh apps/valora/e2e/artifacts/detox.log
       # Disabled for now, as the reports are sent to the wrong build
       # See https://github.com/mikepenz/action-junit-report/issues/40
       # - name: Publish iOS JUnit Report
@@ -331,13 +331,13 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-${{ inputs.ios-version }}-${{ matrix.group }}-e2e-artifact
-          path: apps/example/e2e/artifacts
+          path: apps/valora/e2e/artifacts
       - name: 'Upload iOS E2E HTML Report'
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-${{ inputs.ios-version }}-${{ matrix.group }}-test-report
-          path: apps/example/e2e/test-results
+          path: apps/valora/e2e/test-results
       - name: 'Close simulators'
         if: always()
         run: xcrun simctl shutdown all

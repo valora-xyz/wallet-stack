@@ -6,6 +6,7 @@ const packagePaths: string[] = [
   path.join(rootDir, 'package.json'),
   path.join(rootDir, 'packages/wallet-stack/package.json'),
   path.join(rootDir, 'apps/example/package.json'),
+  path.join(rootDir, 'apps/valora/package.json'),
 ]
 
 interface Dependencies {
