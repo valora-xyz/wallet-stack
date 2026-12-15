@@ -16,8 +16,14 @@ import { APP_NAME, DEEP_LINK_URL_SCHEME } from 'src/config'
 import { activeDappSelector } from 'src/dapps/selectors'
 import { ActiveDapp } from 'src/dapps/types'
 import i18n from 'src/i18n'
-import { isBottomSheetVisible, navigate, navigateBack } from 'src/navigator/NavigationService'
+import {
+  isBottomSheetVisible,
+  navigate,
+  navigateBack,
+  waitForBottomSheetOpen,
+} from 'src/navigator/NavigationService'
 import { Screens } from 'src/navigator/Screens'
+import { StackParamList } from 'src/navigator/types'
 import { selectBatch } from 'src/sendCalls/selectors'
 import { pruneExpiredBatches as pruneExpiredSendCallsBatches } from 'src/sendCalls/slice'
 import { getDynamicConfigParams, getFeatureGate } from 'src/statsig'
@@ -126,6 +132,15 @@ export function _setClientForTesting(newClient: IWalletKit | null) {
 const TAG = 'WalletConnect/saga'
 
 const GET_SESSION_TIMEOUT = 10_000
+const REQUEST_SHEET_OPEN_TIMEOUT = 2_000
+
+// The request replaces the content of the loading sheet. If the content changes just as the
+// sheet's open animation ends, @gorhom/bottom-sheet can snap the sheet closed. The request
+// screen then unmounts and denies the request. So wait until the sheet reports that it is open.
+function* showRequestSheet(params: StackParamList[Screens.WalletConnectRequest]) {
+  yield* call(waitForBottomSheetOpen, Screens.WalletConnectRequest, REQUEST_SHEET_OPEN_TIMEOUT)
+  navigate(Screens.WalletConnectRequest, params)
+}
 
 export function* getDefaultSessionTrackedProperties(
   session: WalletKitTypes.EventArguments['session_proposal'] | SessionTypes.Struct
@@ -369,7 +384,7 @@ function* showSessionRequest(session: WalletKitTypes.EventArguments['session_pro
     },
   } as any
 
-  navigate(Screens.WalletConnectRequest, {
+  yield* showRequestSheet({
     type: WalletConnectRequestType.Session,
     pendingSession: session,
     namespacesToApprove,
@@ -734,7 +749,7 @@ function* showActionRequest(request: WalletKitTypes.EventArguments['session_requ
   const supportedChains = yield* call(getSupportedChains)
 
   if (isMessageMethod(method)) {
-    navigate(Screens.WalletConnectRequest, {
+    yield* showRequestSheet({
       type: WalletConnectRequestType.Action,
       method,
       request,
@@ -751,7 +766,7 @@ function* showActionRequest(request: WalletKitTypes.EventArguments['session_requ
       result: preparedRequest,
     } = yield* prepareNormalizedTransactions(rawTx, request.params.chainId)
 
-    navigate(Screens.WalletConnectRequest, {
+    yield* showRequestSheet({
       type: WalletConnectRequestType.Action,
       method,
       request,
@@ -778,7 +793,7 @@ function* showActionRequest(request: WalletKitTypes.EventArguments['session_requ
       request.params.chainId
     )
 
-    navigate(Screens.WalletConnectRequest, {
+    yield* showRequestSheet({
       type: WalletConnectRequestType.Action,
       method,
       request,

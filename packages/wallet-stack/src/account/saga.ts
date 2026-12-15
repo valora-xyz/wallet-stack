@@ -42,7 +42,7 @@ import { getKeychainAccounts } from 'src/web3/contracts'
 import networkConfig from 'src/web3/networkConfig'
 import { createAccount, getWalletAddress, unlockAccount } from 'src/web3/saga'
 import { walletAddressSelector } from 'src/web3/selectors'
-import { call, put, select, spawn, take, takeLeading } from 'typed-redux-saga'
+import { call, delay, put, select, spawn, take, takeLeading } from 'typed-redux-saga'
 const TAG = 'account/saga'
 
 export const SENTINEL_MIGRATE_COMMENT = '__CELO_MIGRATE_TX__'
@@ -98,6 +98,50 @@ export function* initializeAccountSaga() {
   }
 }
 
+const LOOKUP_MAX_ATTEMPTS = 3
+const LOOKUP_RETRY_BASE_DELAY_MS = 1000
+const LOOKUP_RETRY_MAX_DELAY_MS = 2000
+
+function getRetryDelayMs(response: Response | undefined, attempt: number) {
+  const retryAfter = response?.headers.get('Retry-After')
+  const retryAfterMs = retryAfter
+    ? Number.isNaN(Number(retryAfter))
+      ? Date.parse(retryAfter) - Date.now()
+      : Number(retryAfter) * 1000
+    : NaN
+  const delayMs = Number.isNaN(retryAfterMs)
+    ? LOOKUP_RETRY_BASE_DELAY_MS * 2 ** (attempt - 1)
+    : retryAfterMs
+  // Keep the wait short, the restore flow waits for this lookup
+  return Math.min(Math.max(delayMs, 0), LOOKUP_RETRY_MAX_DELAY_MS)
+}
+
+// Retries rate limits (429), server errors (5xx) and network errors, so a restored wallet
+// does not lose its verified phone number to a short outage
+function* fetchWithRetry(url: string, init: RequestInit) {
+  for (let attempt = 1; ; attempt++) {
+    let response: Response | undefined
+    try {
+      response = yield* call(fetch, url, init)
+    } catch (error) {
+      if (attempt >= LOOKUP_MAX_ATTEMPTS) {
+        throw error
+      }
+    }
+    if (
+      response &&
+      (attempt >= LOOKUP_MAX_ATTEMPTS || (response.status !== 429 && response.status < 500))
+    ) {
+      return response
+    }
+    Logger.warn(
+      `${TAG}@fetchWithRetry`,
+      `Attempt ${attempt} failed with ${response?.status ?? 'a network error'}, retrying`
+    )
+    yield* delay(getRetryDelayMs(response, attempt))
+  }
+}
+
 function* handlePreviouslyVerifiedPhoneNumber() {
   const address = yield* select(walletAddressSelector)
 
@@ -108,13 +152,17 @@ function* handlePreviouslyVerifiedPhoneNumber() {
       clientVersion: DeviceInfo.getVersion(),
     }).toString()
 
-    const response = yield* call(fetch, `${networkConfig.lookupAddressUrl}?${queryParams}`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        authorization: `${networkConfig.authHeaderIssuer} ${address}:${signedMessage}`,
-      },
-    })
+    const response = yield* call(
+      fetchWithRetry,
+      `${networkConfig.lookupAddressUrl}?${queryParams}`,
+      {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          authorization: `${networkConfig.authHeaderIssuer} ${address}:${signedMessage}`,
+        },
+      }
+    )
 
     const result = yield* call([response, 'json'])
     if (response.ok && result.data?.phoneNumbers) {

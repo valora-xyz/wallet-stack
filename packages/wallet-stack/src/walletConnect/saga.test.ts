@@ -9,7 +9,11 @@ import { DappRequestOrigin, WalletConnectPairingOrigin } from 'src/analytics/typ
 import { getAppConfig } from 'src/appConfig'
 import { activeDappSelector } from 'src/dapps/selectors'
 import i18n from 'src/i18n'
-import { isBottomSheetVisible, navigate } from 'src/navigator/NavigationService'
+import {
+  isBottomSheetVisible,
+  navigate,
+  waitForBottomSheetOpen,
+} from 'src/navigator/NavigationService'
 import { Screens } from 'src/navigator/Screens'
 import { getFeatureGate } from 'src/statsig'
 import { StatsigFeatureGates } from 'src/statsig/types'
@@ -746,6 +750,15 @@ describe('showActionRequest', () => {
         data: mockPreparedTransactions.transactions[0],
       },
     })
+    // The request must not change the loading sheet before it is open, or the sheet can close
+    expect(waitForBottomSheetOpen).toHaveBeenCalledTimes(1)
+    expect(waitForBottomSheetOpen).toHaveBeenCalledWith(Screens.WalletConnectRequest, 2000)
+    expect(jest.mocked(waitForBottomSheetOpen).mock.invocationCallOrder[0]).toBeGreaterThan(
+      jest.mocked(navigate).mock.invocationCallOrder[0]
+    )
+    expect(jest.mocked(waitForBottomSheetOpen).mock.invocationCallOrder[0]).toBeLessThan(
+      jest.mocked(navigate).mock.invocationCallOrder[1]
+    )
   })
 
   it('navigates to the screen to reject the request when the transaction preparation fails', async () => {

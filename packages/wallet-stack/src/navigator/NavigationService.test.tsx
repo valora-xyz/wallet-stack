@@ -1,15 +1,22 @@
-import { CommonActions, NavigationContainer, ParamListBase } from '@react-navigation/native'
+import {
+  CommonActions,
+  NavigationAction,
+  NavigationContainer,
+  ParamListBase,
+} from '@react-navigation/native'
 import { NativeStackScreenProps, createNativeStackNavigator } from '@react-navigation/native-stack'
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native'
 import React from 'react'
 import { Text, View } from 'react-native'
 import Button from 'src/components/Button'
+import { createBottomSheetNavigator } from '@interaxyz/react-navigation-bottom-sheet'
 import {
   navigate,
   navigateBack,
   navigateInitialTab,
   navigationRef,
   navigatorIsReadyRef,
+  waitForBottomSheetOpen,
 } from 'src/navigator/NavigationService'
 import { Screens } from 'src/navigator/Screens'
 
@@ -67,6 +74,23 @@ const MockedNavigatorWithBottomSheet = () => (
   </NavigationContainer>
 )
 
+// Like the app: a bottom sheet navigator at the root
+const SheetStack = createBottomSheetNavigator()
+
+const MockedBottomSheetNavigator = () => (
+  <NavigationContainer
+    ref={navigationRef}
+    onReady={() => {
+      navigatorIsReadyRef.current = true
+    }}
+  >
+    <SheetStack.Navigator>
+      <SheetStack.Screen name={Screens.TabNavigator} component={TestScreen} />
+      <SheetStack.Screen name={Screens.WalletConnectRequest} component={TestScreen} />
+    </SheetStack.Navigator>
+  </NavigationContainer>
+)
+
 jest.unmock('src/navigator/NavigationService')
 jest.unmock('@react-navigation/native')
 jest.mock('src/statsig')
@@ -114,5 +138,73 @@ describe('NavigationService', () => {
     await waitFor(() => expect(getByText('Screen WithdrawSpend')).toBeTruthy())
     fireEvent.press(getByText('Back'))
     await waitFor(() => expect(getByText('Screen Profile')).toBeTruthy())
+  })
+
+  describe('waitForBottomSheetOpen', () => {
+    beforeEach(() => {
+      jest.useFakeTimers()
+    })
+    afterEach(() => {
+      jest.useRealTimers()
+    })
+
+    const openSheet = async () => {
+      const result = render(<MockedBottomSheetNavigator />)
+      act(() => {
+        navigationRef.dispatch(CommonActions.navigate(Screens.WalletConnectRequest))
+      })
+      await waitFor(() => expect(result.getByText('Screen WalletConnectRequest')).toBeTruthy())
+    }
+
+    // What the bottom sheet navigator dispatches when the sheet reports that it is open
+    const reportSheetOpen = () => {
+      const state = navigationRef.getRootState()
+      act(() => {
+        navigationRef.dispatch({
+          type: 'SNAP_TO',
+          index: 0,
+          source: state.routes[1].key,
+          target: state.key,
+        } as NavigationAction)
+      })
+    }
+
+    it('returns at once if the sheet is not shown', async () => {
+      render(<MockedBottomSheetNavigator />)
+      await waitFor(() => expect(navigatorIsReadyRef.current).toBe(true))
+      const onDone = jest.fn()
+      void waitForBottomSheetOpen(Screens.WalletConnectRequest, 2000).then(onDone)
+      await waitFor(() => expect(onDone).toHaveBeenCalled())
+    })
+
+    it('waits until the sheet reports that it is open', async () => {
+      await openSheet()
+      const onDone = jest.fn()
+      void waitForBottomSheetOpen(Screens.WalletConnectRequest, 2000).then(onDone)
+      await act(async () => {
+        await Promise.resolve()
+      })
+      expect(onDone).not.toHaveBeenCalled()
+
+      reportSheetOpen()
+      await waitFor(() => expect(onDone).toHaveBeenCalled())
+    })
+
+    it('stops waiting after the timeout', async () => {
+      await openSheet()
+      const onDone = jest.fn()
+      void waitForBottomSheetOpen(Screens.WalletConnectRequest, 2000).then(onDone)
+      await act(async () => {
+        await Promise.resolve()
+      })
+      act(() => {
+        jest.advanceTimersByTime(1999)
+      })
+      expect(onDone).not.toHaveBeenCalled()
+      act(() => {
+        jest.advanceTimersByTime(1)
+      })
+      await waitFor(() => expect(onDone).toHaveBeenCalled())
+    })
   })
 })
