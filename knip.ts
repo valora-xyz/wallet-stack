@@ -69,7 +69,6 @@ const config: KnipConfig = {
         'expo-dev-client',
         'expo-font',
         'expo-splash-screen',
-        'expo-status-bar',
       ],
       ignoreBinaries: [
         'eas', // Expo Application Services
