@@ -100,15 +100,20 @@ $.echo(`Emulator started, pid: ${child.pid}`)
 
 waitUntil('the boot to complete', '[ "$(adb shell getprop sys.boot_completed)" = 1 ]', 600)
 
+// Maven Central sometimes answers with a 404 for a short time
 $.exec(
-  `curl -f -o ~/test-butler-2.2.1.apk https://repo1.maven.org/maven2/com/linkedin/testbutler/test-butler-app/2.2.1/test-butler-app-2.2.1.apk`
+  `curl -f --retry 5 --retry-all-errors --retry-delay 5 -o ~/test-butler-2.2.1.apk https://repo1.maven.org/maven2/com/linkedin/testbutler/test-butler-app/2.2.1/test-butler-app-2.2.1.apk`
 )
-$.exec('adb install -r ~/test-butler-2.2.1.apk')
-$.echo('Installation complete! Launching the TestButler background service...')
-$.exec(
-  'adb shell am startservice com.linkedin.android.testbutler/com.linkedin.android.testbutler.ButlerService'
-)
-waitUntil('the TestButler service', 'adb shell ps | grep -q butler', 120)
+// The snapshot has the TestButler service running. A cold boot needs it again.
+const startTestButler = (adb: string) => {
+  $.exec(`${adb} install -r ~/test-butler-2.2.1.apk`)
+  $.echo('Installation complete! Launching the TestButler background service...')
+  $.exec(
+    `${adb} shell am startservice com.linkedin.android.testbutler/com.linkedin.android.testbutler.ButlerService`
+  )
+  waitUntil('the TestButler service', `${adb} shell ps | grep -q butler`, 120)
+}
+startTestButler('adb')
 
 // Animations slow the slower hosted machine down and make Espresso wait for idle
 for (const setting of [
@@ -139,41 +144,52 @@ const devices = ['emulator-5554', 'emulator-5556']
 const port = (device: string) => device.split('-')[1]
 // The [-] keeps the pattern from matching the sh -c process that runs the check
 const isRunning = (device: string) => `pgrep -f -- "[-]port ${port(device)} " > /dev/null`
-const startEmulator = (device: string, attempt: number) =>
+const startEmulator = (device: string, attempt: number, snapshotOptions: string) =>
   spawn(
-    `emulator -avd ${emulatorName} -port ${port(device)} -read-only -snapshot ci_boot ${emulatorOptions} > ${logDir}/${device}-${attempt}.log 2>&1`,
+    `emulator -avd ${emulatorName} -port ${port(device)} -read-only ${snapshotOptions} ${emulatorOptions} > ${logDir}/${device}-${attempt}.log 2>&1`,
     { detached: true, stdio: 'ignore', shell: true }
   ).unref()
 // VALIDATED: Android reached the internet with its connectivity check
 const hasNetwork = (device: string) =>
   `adb -s ${device} shell dumpsys connectivity | grep -q "Active default network: [0-9]" && adb -s ${device} shell dumpsys connectivity | grep -q VALIDATED`
-const waitForBootAndNetwork = (device: string) => {
+const waitForBootAndNetwork = (device: string, coldBoot = false) => {
   waitUntil(
     `${device} to boot`,
     `[ "$(adb -s ${device} shell getprop sys.boot_completed)" = 1 ]`,
     240,
     isRunning(device)
   )
+  if (coldBoot) {
+    startTestButler(`adb -s ${device}`)
+  }
   waitUntil(`${device} to have a network`, hasNetwork(device), 120, isRunning(device))
 }
 
 // An emulator sometimes crashes at the start or loses its network for good. Restart such an
-// emulator once instead of failing the job. The other emulator keeps running.
-const restarted = new Set<string>()
+// emulator up to 2 times instead of failing the job. The other emulator keeps running.
+// A restart cold boots: an emulator that exits during the boot from the snapshot often
+// exits again from the same snapshot.
+const maxRestarts = 2
+const restarts = new Map<string, number>()
 function restartEmulator(device: string, error: unknown) {
-  if (restarted.has(device)) {
+  const restart = (restarts.get(device) ?? 0) + 1
+  if (restart > maxRestarts) {
     throw error
   }
-  restarted.add(device)
+  restarts.set(device, restart)
   $.echo(`${device}: ${error instanceof Error ? error.message : error}. Restarting it...`)
   succeeds(`adb -s ${device} emu kill; sleep 5; pkill -9 -f -- "[-]port ${port(device)} "`)
   waitUntil(`${device} to exit`, `! ${isRunning(device)}`, 60)
-  startEmulator(device, 2)
-  waitForBootAndNetwork(device)
+  startEmulator(device, restart + 1, '-no-snapshot')
+  try {
+    waitForBootAndNetwork(device, true)
+  } catch (restartError) {
+    restartEmulator(device, restartError)
+  }
 }
 
 for (const device of devices) {
-  startEmulator(device, 1)
+  startEmulator(device, 1, '-snapshot ci_boot')
 }
 for (const device of devices) {
   try {
