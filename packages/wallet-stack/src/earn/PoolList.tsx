@@ -2,7 +2,6 @@ import React from 'react'
 import { Trans } from 'react-i18next'
 import {
   FlatList,
-  FlatListProps,
   NativeScrollEvent,
   NativeSyntheticEvent,
   StyleSheet,
@@ -16,7 +15,7 @@ import { EarnPosition } from 'src/positions/types'
 import { typeScale } from 'src/styles/fonts'
 import { Spacing } from 'src/styles/styles'
 
-const AnimatedFlatList = Animated.createAnimatedComponent<FlatListProps<EarnPosition>>(FlatList)
+const AnimatedFlatList = Animated.createAnimatedComponent(FlatList<EarnPosition>)
 
 export default function PoolList({
   handleScroll,

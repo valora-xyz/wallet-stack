@@ -59,9 +59,6 @@ module.exports = () => {
       orientation: 'portrait',
       icon: './assets/icon/icon.png',
       userInterfaceStyle: 'light',
-      // disable for now as it causes an Android build error with react-native-auth0
-      // See https://github.com/auth0/react-native-auth0/issues/879
-      newArchEnabled: false,
       ios: {
         icon: './assets/icon/icon.png',
         splash: {
@@ -96,7 +93,6 @@ module.exports = () => {
         }),
       },
       android: {
-        edgeToEdgeEnabled: true,
         adaptiveIcon: {
           foregroundImage: './assets/icon/adaptive-foreground.png',
           backgroundImage: './assets/icon/adaptive-background.png',

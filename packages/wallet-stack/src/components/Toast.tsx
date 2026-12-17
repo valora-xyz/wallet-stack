@@ -1,9 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import { Dimensions, LayoutChangeEvent, StyleSheet, TouchableWithoutFeedback } from 'react-native'
-import { PanGestureHandler } from 'react-native-gesture-handler'
+import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Animated, {
   runOnJS,
-  useAnimatedGestureHandler,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
@@ -100,20 +99,21 @@ const Toast = ({
     }
   )
 
-  const handleGesture = useAnimatedGestureHandler({
-    onStart: (_, ctx: { initialProgress: number }) => {
-      ctx.initialProgress = progress.value
-    },
-    onActive: (event, ctx) => {
+  const initialProgress = useSharedValue(0)
+  const panGesture = Gesture.Pan()
+    .onStart(() => {
+      initialProgress.value = progress.value
+    })
+    .onUpdate((event) => {
       const translationY = event.translationY * slidingDirection[position]
       if (translationY < 0 /* wrong direction */) {
         const dampedTranslation = Math.sqrt(Math.abs(translationY))
-        progress.value = ctx.initialProgress + dampedTranslation / slidingHeight
+        progress.value = initialProgress.value + dampedTranslation / slidingHeight
       } else {
-        progress.value = ctx.initialProgress - translationY / slidingHeight
+        progress.value = initialProgress.value - translationY / slidingHeight
       }
-    },
-    onEnd: (event) => {
+    })
+    .onEnd((event) => {
       const dismissThreshold = 0.33 * toastHeight
       const translationY = event.translationY * slidingDirection[position]
       if (onDismiss && translationY > dismissThreshold) {
@@ -121,8 +121,7 @@ const Toast = ({
       } else {
         progress.value = withSpring(1)
       }
-    },
-  })
+    })
 
   const handleLayout = (event: LayoutChangeEvent) => {
     setToastHeight(event.nativeEvent.layout.height)
@@ -152,11 +151,7 @@ const Toast = ({
           <Animated.View style={[styles.modal, styles.backdrop, animatedOpacity]} />
         </TouchableWithoutFeedback>
       )}
-      {swipeable ? (
-        <PanGestureHandler onGestureEvent={handleGesture}>{toast}</PanGestureHandler>
-      ) : (
-        toast
-      )}
+      {swipeable ? <GestureDetector gesture={panGesture}>{toast}</GestureDetector> : toast}
     </>
   )
 }
