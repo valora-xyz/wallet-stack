@@ -8,6 +8,7 @@ import { navigate } from 'src/navigator/NavigationService'
 import { StackParamList } from 'src/navigator/types'
 import { RootState } from 'src/redux/reducers'
 import colors from 'src/styles/colors'
+import { typeScale } from 'src/styles/fonts'
 
 interface StateProps {
   devModeActive: boolean
@@ -50,6 +51,9 @@ class DevSkipButton extends React.Component<Props> {
   }
 
   render() {
+    if (__DEV__) {
+      return this.renderDev()
+    }
     return (
       <SafeAreaView style={styles.devButtonContainer}>
         {this.props.devModeActive && (
@@ -67,6 +71,33 @@ class DevSkipButton extends React.Component<Props> {
           </TouchableWithoutFeedback>
         )}
       </SafeAreaView>
+    )
+  }
+
+  // In dev builds, show labelled solid buttons below the nav header (which
+  // swallows touches on Android) instead of the invisible release trigger.
+  renderDev() {
+    const { devModeActive, nextScreen } = this.props
+    return (
+      <View style={styles.devOnlyContainer}>
+        {devModeActive ? (
+          <TouchableOpacity
+            style={[styles.devOnlyButton, styles.skipButton]}
+            onPress={this.skip}
+            testID={nextScreen ? `ButtonSkipTo${nextScreen}` : 'ButtonSkip'}
+          >
+            <Text style={styles.devOnlyText}>{'Skip\n(dev only)'}</Text>
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity
+            style={[styles.devOnlyButton, styles.devOnlyTrigger]}
+            onPress={this.devTriggerClicked}
+            testID="DevModeTrigger"
+          >
+            <Text style={styles.devOnlyText}>{'Debug\n(dev only)'}</Text>
+          </TouchableOpacity>
+        )}
+      </View>
     )
   }
 }
@@ -97,6 +128,26 @@ const styles = StyleSheet.create({
   },
   hiddenButton: {
     flex: 1,
+  },
+  devOnlyContainer: {
+    position: 'absolute',
+    top: 120,
+    right: 10,
+    zIndex: 100,
+  },
+  devOnlyButton: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 4,
+    alignItems: 'center',
+  },
+  devOnlyTrigger: {
+    backgroundColor: colors.warningPrimary,
+  },
+  devOnlyText: {
+    ...typeScale.labelXXSmall,
+    color: 'white',
+    textAlign: 'center',
   },
 })
 
