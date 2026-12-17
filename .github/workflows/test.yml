@@ -75,7 +75,7 @@ jobs:
       - name: Bundle the Android JavaScript
         run: >-
           yarn expo export:embed --platform android --dev false
-          --entry-file apps/valora/index.tsx
+          --entry-file index.tsx
           --bundle-output "$RUNNER_TEMP/index.android.bundle"
           --assets-dest "$RUNNER_TEMP/res"
         working-directory: apps/valora
