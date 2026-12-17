@@ -104,7 +104,7 @@ waitUntil('the boot to complete', '[ "$(adb shell getprop sys.boot_completed)" =
 $.exec(
   `curl -f --retry 5 --retry-all-errors --retry-delay 5 -o ~/test-butler-2.2.1.apk https://repo1.maven.org/maven2/com/linkedin/testbutler/test-butler-app/2.2.1/test-butler-app-2.2.1.apk`
 )
-// The snapshot has the TestButler service running. A cold boot needs it again.
+// The ci_boot snapshot has the TestButler service running
 const startTestButler = (adb: string) => {
   $.exec(`${adb} install -r ~/test-butler-2.2.1.apk`)
   $.echo('Installation complete! Launching the TestButler background service...')
@@ -152,23 +152,19 @@ const startEmulator = (device: string, attempt: number, snapshotOptions: string)
 // VALIDATED: Android reached the internet with its connectivity check
 const hasNetwork = (device: string) =>
   `adb -s ${device} shell dumpsys connectivity | grep -q "Active default network: [0-9]" && adb -s ${device} shell dumpsys connectivity | grep -q VALIDATED`
-const waitForBootAndNetwork = (device: string, coldBoot = false) => {
+const waitForBootAndNetwork = (device: string) => {
   waitUntil(
     `${device} to boot`,
     `[ "$(adb -s ${device} shell getprop sys.boot_completed)" = 1 ]`,
     240,
     isRunning(device)
   )
-  if (coldBoot) {
-    startTestButler(`adb -s ${device}`)
-  }
   waitUntil(`${device} to have a network`, hasNetwork(device), 120, isRunning(device))
 }
 
-// An emulator sometimes crashes at the start or loses its network for good. Restart such an
-// emulator up to 2 times instead of failing the job. The other emulator keeps running.
-// A restart cold boots: an emulator that exits during the boot from the snapshot often
-// exits again from the same snapshot.
+// An emulator sometimes loses its network for good. Restart such an emulator up to 2 times
+// instead of failing the job. The other emulator keeps running.
+// A restart boots from the ci_boot snapshot too: see read-snapshot.txt below.
 const maxRestarts = 2
 const restarts = new Map<string, number>()
 function restartEmulator(device: string, error: unknown) {
@@ -180,17 +176,35 @@ function restartEmulator(device: string, error: unknown) {
   $.echo(`${device}: ${error instanceof Error ? error.message : error}. Restarting it...`)
   succeeds(`adb -s ${device} emu kill; sleep 5; pkill -9 -f -- "[-]port ${port(device)} "`)
   waitUntil(`${device} to exit`, `! ${isRunning(device)}`, 60)
-  startEmulator(device, restart + 1, '-no-snapshot')
+  startEmulator(device, restart + 1, '-snapshot ci_boot')
   try {
-    waitForBootAndNetwork(device, true)
+    waitForBootAndNetwork(device)
   } catch (restartError) {
     restartEmulator(device, restartError)
   }
 }
 
-for (const device of devices) {
-  startEmulator(device, 1, '-snapshot ci_boot')
+// A -read-only emulator compares its snapshot name with read-snapshot.txt in the AVD. When they
+// differ, it opens the shared disk images for writing to apply the snapshot. When another
+// emulator has these images open, that open fails and the emulator segfaults. The writable boot
+// above empties read-snapshot.txt. So start the second emulator only after the first one wrote
+// ci_boot to it. A boot without -snapshot ci_boot (for example -no-snapshot) uses another name, so
+// it crashes the same way while the other emulator runs.
+const readSnapshotFile = `${avdHome}/${emulatorName}.avd/read-snapshot.txt`
+const [firstDevice, secondDevice] = devices
+startEmulator(firstDevice, 1, '-snapshot ci_boot')
+try {
+  waitUntil(
+    `${firstDevice} to record the ci_boot snapshot`,
+    `grep -qx ci_boot ${readSnapshotFile}`,
+    60,
+    isRunning(firstDevice)
+  )
+} catch (error) {
+  // The boot check below restarts the emulator
+  $.echo(`${error instanceof Error ? error.message : error}`)
 }
+startEmulator(secondDevice, 1, '-snapshot ci_boot')
 for (const device of devices) {
   try {
     waitForBootAndNetwork(device)
