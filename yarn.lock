@@ -3900,16 +3900,16 @@
   resolved "https://registry.yarnpkg.com/@segment/analytics-react-native-plugin-firebase/-/analytics-react-native-plugin-firebase-0.4.3.tgz#a6231d41a9ea1cd4f093a2f44d9d4e5ca2cff371"
   integrity sha512-in7aanp/oZqAY5rAlHWEmou7B0USqETz4IiYcKsAin2dgHy/ksJlWym//4aza2GSyg32ll6xy7mhi6GIPdS5ug==
 
-"@segment/analytics-react-native@^2.21.3":
-  version "2.21.3"
-  resolved "https://registry.yarnpkg.com/@segment/analytics-react-native/-/analytics-react-native-2.21.3.tgz#57a749dce3dfdfba4ede04ed0e6b1c28f63c028b"
-  integrity sha512-rRK4mftx0ABPVbiaF1vVrWp6c9f6tynRZ0pXq2VKzQ00ROiYhX5aGQ2cWr9f/HfYwftmqLo2FzawJmcBaPXuZw==
+"@segment/analytics-react-native@^2.24.2":
+  version "2.24.2"
+  resolved "https://registry.yarnpkg.com/@segment/analytics-react-native/-/analytics-react-native-2.24.2.tgz#d73b0ac3a10a61a5c98d27bf4bdd2bf70d699e91"
+  integrity sha512-rYFw4bnBz1KQDoU92gmAamUxpsZSdJjj3EdxeNszHrZt72CWEHP/ziUKORWFIBMknMlonhh861d12d9kVN1ZNw==
   dependencies:
     "@segment/tsub" "2.0.0"
     "@stdlib/number-float64-base-normalize" "0.0.8"
     deepmerge "^4.3.1"
     js-base64 "^3.7.5"
-    uuid "^9.0.1"
+    uuid "^14.0.0"
 
 "@segment/sovran-react-native@^1.1.3":
   version "1.1.3"
@@ -15813,6 +15813,11 @@ uuid@^11.1.1:
   version "11.1.1"
   resolved "https://registry.yarnpkg.com/uuid/-/uuid-11.1.1.tgz#f6d81d2e1c65d00762e5e29b16c5d2d995e208ad"
   integrity sha512-vIYxrBCC/N/K+Js3qSN88go7kIfNPssr/hHCesKCQNAjmgvYS2oqr69kIufEG+O4+PfezOH4EbIeHCfFov8ZgQ==
+
+uuid@^14.0.0:
+  version "14.0.3"
+  resolved "https://registry.yarnpkg.com/uuid/-/uuid-14.0.3.tgz#48c9b0dcf5a42d983c23162399eeb9af8b2cc617"
+  integrity sha512-Sc5u1VVln93y1Xnz4R+CunOZc7R9LUcTmhj7Rc7Eg3HVcf7rVn2FOoa812fe0W8p3jD7xeoGSYbfqCGGH2B6xw==
 
 uuid@^3.3.3:
   version "3.4.0"
