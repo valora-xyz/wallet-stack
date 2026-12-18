@@ -31,7 +31,7 @@ export default function SendBar({ selectedTokenId }: Props) {
   const { t } = useTranslation()
 
   return (
-    <View style={styles.container} testID="SendBar">
+    <View style={styles.container} testID="SendBar" collapsable={false}>
       <Button
         style={styles.button}
         size={BtnSizes.MEDIUM}

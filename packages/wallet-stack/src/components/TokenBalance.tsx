@@ -239,7 +239,7 @@ export function FiatExchangeTokenBalance() {
   }
 
   return (
-    <View style={styles.container} testID="FiatExchangeTokenBalance">
+    <View style={styles.container} testID="FiatExchangeTokenBalance" collapsable={false}>
       <View style={styles.titleExchange}>
         <View style={styles.row}>
           {tokenBalances.length > 1 ? (

@@ -82,7 +82,7 @@ export default function WithdrawSpend() {
             </Text>
           </ListItem>
         </View>
-        <View testID="otherFundingOptions" style={styles.moreWaysContainer}>
+        <View testID="otherFundingOptions" collapsable={false} style={styles.moreWaysContainer}>
           <Text style={styles.moreWays}>
             <Trans i18nKey="otherFundingOptions">
               <Text onPress={onOpenOtherFundingOptions} style={styles.fundingOptionsLink} />

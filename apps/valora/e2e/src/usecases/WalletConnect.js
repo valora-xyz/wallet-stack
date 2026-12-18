@@ -13,7 +13,8 @@ import { celo } from 'viem/chains'
 import { formatUri, utf8ToHex } from '../utils/encoding'
 import { launchApp } from '../utils/retries'
 import { getSender } from '../utils/senders'
-import { enterPinUi, waitForElementById } from '../utils/utils'
+import { DEFAULT_PIN } from '../utils/consts'
+import { waitForElementById } from '../utils/utils'
 
 import jestExpect from 'expect'
 
@@ -54,6 +55,8 @@ const withoutSync = async (steps) => {
   }
 }
 
+// Taps the PIN digits without enterPinUi, which turns synchronization on and off again. On the
+// New Architecture, Detox on Android crashed when synchronization was toggled that often.
 const enterPinIfShownWithoutSync = async () => {
   try {
     await waitFor(element(by.text('Enter PIN')))
@@ -62,9 +65,12 @@ const enterPinIfShownWithoutSync = async () => {
   } catch {
     return
   }
-  // enterPinUi turns synchronization back on when it is done
-  await enterPinUi()
-  await device.disableSynchronization()
+  const index = device.getPlatform() === 'ios' ? 1 : 0
+  for (const digit of DEFAULT_PIN) {
+    await element(by.id(`digit${digit}`))
+      .atIndex(index)
+      .tap()
+  }
 }
 
 const verifySuccessfulConnection = async () => {
