@@ -13,7 +13,7 @@ import { celo } from 'viem/chains'
 import { formatUri, utf8ToHex } from '../utils/encoding'
 import { launchApp } from '../utils/retries'
 import { getSender } from '../utils/senders'
-import { enterPinUiIfNecessary, waitForElementById } from '../utils/utils'
+import { enterPinUi, waitForElementById } from '../utils/utils'
 
 import jestExpect from 'expect'
 
@@ -42,6 +42,31 @@ async function formatTestTransaction(address) {
   }
 }
 
+// The success banner hides after 5 s. On the New Architecture, Detox waits for the hide timer
+// before an action returns, so the banner is gone before the check. Run the action that shows it,
+// and the check, without synchronization.
+const withoutSync = async (steps) => {
+  await device.disableSynchronization()
+  try {
+    await steps()
+  } finally {
+    await device.enableSynchronization()
+  }
+}
+
+const enterPinIfShownWithoutSync = async () => {
+  try {
+    await waitFor(element(by.text('Enter PIN')))
+      .toExist()
+      .withTimeout(3 * 1000)
+  } catch {
+    return
+  }
+  // enterPinUi turns synchronization back on when it is done
+  await enterPinUi()
+  await device.disableSynchronization()
+}
+
 const verifySuccessfulConnection = async () => {
   await waitFor(element(by.text(`Success! Please go back to ${dappName} to continue`)))
     .toBeVisible()
@@ -58,9 +83,11 @@ const verifySuccessfulSign = async (title = 'Verify wallet') => {
   await waitFor(element(by.text(`${dappName} would like to verify ownership of your wallet.`)))
     .toBeVisible()
     .withTimeout(15 * 1000)
-  await element(by.text('Allow')).tap()
-  await enterPinUiIfNecessary()
-  await verifySuccessfulConnection()
+  await withoutSync(async () => {
+    await element(by.text('Allow')).tap()
+    await enterPinIfShownWithoutSync()
+    await verifySuccessfulConnection()
+  })
 }
 
 const verifySuccessfulTransaction = async (title = 'Confirm transaction', tx) => {
@@ -68,9 +95,11 @@ const verifySuccessfulTransaction = async (title = 'Confirm transaction', tx) =>
     .toBeVisible()
     .withTimeout(15 * 1000)
 
-  await element(by.id('WalletConnectActionRequest/Allow')).tap()
-  await enterPinUiIfNecessary()
-  await verifySuccessfulConnection()
+  await withoutSync(async () => {
+    await element(by.id('WalletConnectActionRequest/Allow')).tap()
+    await enterPinIfShownWithoutSync()
+    await verifySuccessfulConnection()
+  })
 }
 
 export default WalletConnect = () => {
@@ -162,8 +191,10 @@ export default WalletConnect = () => {
       .toBeVisible()
       .withTimeout(30 * 1000)
 
-    await element(by.text('Connect wallet')).tap()
-    await verifySuccessfulConnection()
+    await withoutSync(async () => {
+      await element(by.text('Connect wallet')).tap()
+      await verifySuccessfulConnection()
+    })
   })
 
   it(
