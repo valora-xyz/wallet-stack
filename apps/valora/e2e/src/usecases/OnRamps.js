@@ -38,7 +38,9 @@ export default onRamps = () => {
     await waitFor(element(by.id(`${token}Symbol`)))
       .toBeVisible()
       .whileElement(by.id('TokenBottomSheet/FlatList'))
-      .scroll(100, 'down')
+      // Start near the top: on the New Architecture the list is taller than the visible part
+      // of the sheet, so its center is off screen on iOS
+      .scroll(100, 'down', NaN, 0.2)
     await multiTap(`${token}Symbol`)
     await waitForElementById('FiatExchangeInput')
     await element(by.id('FiatExchangeInput')).replaceText(`${amount}`)
