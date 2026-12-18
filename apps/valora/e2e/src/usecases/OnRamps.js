@@ -35,18 +35,10 @@ export default onRamps = () => {
   `('Should display $token provider(s) for $$amount', async ({ token, amount }) => {
     // We use multiTap as sometimes the network select renders above the bottom sheet
     // This appears to be a detox specific issue as it is not reproducible in a non detox build
-    if (device.getPlatform() === 'ios') {
-      // On the New Architecture the list is taller than the visible part of the sheet, and Detox
-      // on iOS only scrolls fully visible scroll views. Swipe from near the top of the list.
-      for (let i = 0; i < 6 && !(await isElementVisible(`${token}Symbol`)); i++) {
-        await element(by.id('TokenBottomSheet/FlatList')).swipe('up', 'slow', 0.3, NaN, 0.3)
-      }
-    } else {
-      await waitFor(element(by.id(`${token}Symbol`)))
-        .toBeVisible()
-        .whileElement(by.id('TokenBottomSheet/FlatList'))
-        .scroll(100, 'down')
-    }
+    await waitFor(element(by.id(`${token}Symbol`)))
+      .toBeVisible()
+      .whileElement(by.id('TokenBottomSheet/FlatList'))
+      .scroll(100, 'down')
     await multiTap(`${token}Symbol`)
     await waitForElementById('FiatExchangeInput')
     await element(by.id('FiatExchangeInput')).replaceText(`${amount}`)
