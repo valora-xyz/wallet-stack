@@ -151,7 +151,7 @@ module.exports = () => {
           {
             ios: {
               // Minimum iOS version we support
-              deploymentTarget: '15.1',
+              deploymentTarget: '16.4',
               useFrameworks: 'static',
               // With the precompiled React Native of SDK 55, the React Native Firebase pods
               // must link statically, or their React headers fail as non-modular includes

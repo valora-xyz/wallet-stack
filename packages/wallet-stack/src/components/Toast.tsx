@@ -158,7 +158,7 @@ const Toast = ({
 
 const styles = StyleSheet.create({
   modal: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
   backdrop: {
     backgroundColor: Colors.backgroundScrim,

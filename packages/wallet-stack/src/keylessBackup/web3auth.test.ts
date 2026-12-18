@@ -4,7 +4,8 @@ import { getTorusPrivateKey } from './web3auth'
 jest.mock('@toruslabs/torus.js')
 jest.mock('@toruslabs/fetch-node-details', () => {
   return {
-    NodeDetailManager: () => {
+    // A regular function: the code under test calls it with `new`
+    NodeDetailManager: function () {
       return {
         getNodeDetails: jest.fn().mockReturnValue({
           torusNodeEndpoints: 'foo',

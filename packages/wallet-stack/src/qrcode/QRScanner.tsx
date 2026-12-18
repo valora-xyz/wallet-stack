@@ -69,7 +69,7 @@ const PermissionDeniedView = () => {
   }
 
   return (
-    <View style={[StyleSheet.absoluteFillObject, styles.permissionContainer]}>
+    <View style={[StyleSheet.absoluteFill, styles.permissionContainer]}>
       <View style={styles.permissionsDeniedView}>
         <Text style={styles.permissionText} testID="CameraPermissionDeniedText">
           {t('cameraNotAuthorizedDescription')}
@@ -146,7 +146,7 @@ export default function QRScanner({ onQRCodeDetected }: QRScannerProps) {
       <CameraView
         onBarcodeScanned={onQRCodeDetected}
         barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-        style={StyleSheet.absoluteFillObject}
+        style={StyleSheet.absoluteFill}
         facing="back"
         mute={true} // Needs to be set otherwise microphone permission is requested
         responsiveOrientationWhenOrientationLocked
