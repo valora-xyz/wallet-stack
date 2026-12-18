@@ -1,0 +1,13 @@
+diff --git a/node_modules/react-native-contacts/android/build.gradle b/node_modules/react-native-contacts/android/build.gradle
+index b48911b..007cddc 100644
+--- a/node_modules/react-native-contacts/android/build.gradle
++++ b/node_modules/react-native-contacts/android/build.gradle
+@@ -1,7 +1,7 @@
+ buildscript {
+     repositories {
+         google()
+-        jcenter()
++        mavenCentral()
+     }
+ 
+     dependencies {

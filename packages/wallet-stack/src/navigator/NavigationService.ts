@@ -35,16 +35,28 @@ export const navigationRef = createNavigationContainerRef()
 export const navigatorIsReadyRef: MutableRefObject<boolean | null> = createRef()
 navigatorIsReadyRef.current = false
 
+// Screens that only hold a nested navigator. While one of them is the current route, its
+// navigator has not mounted yet: with React 19 concurrent rendering, the container can be ready
+// before that. Actions dispatched then for a nested screen are lost, for example a deep link that
+// opens the app.
+const NAVIGATOR_CONTAINER_SCREENS: string[] = [Screens.MainModal, Screens.Main]
+
+function isNavigatorReady() {
+  const currentRoute = navigationRef.current?.getCurrentRoute()
+  return (
+    !!navigatorIsReadyRef.current &&
+    !!currentRoute &&
+    !NAVIGATOR_CONTAINER_SCREENS.includes(currentRoute.name)
+  )
+}
+
 async function ensureNavigator() {
   let retries = 0
-  while (
-    (!navigationRef.current || !navigatorIsReadyRef.current) &&
-    retries < NAVIGATOR_INIT_RETRIES
-  ) {
+  while (!isNavigatorReady() && retries < NAVIGATOR_INIT_RETRIES) {
     await sleep(200)
     retries++
   }
-  if (!navigationRef.current || !navigatorIsReadyRef.current) {
+  if (!isNavigatorReady()) {
     AppAnalytics.track(NavigationEvents.navigator_not_ready)
     throw new Error('navigator is not initialized')
   }

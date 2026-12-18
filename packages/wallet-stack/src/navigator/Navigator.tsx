@@ -695,6 +695,10 @@ function nativeBottomSheets(BottomSheet: typeof RootStack) {
       <BottomSheet.Screen
         name={Screens.FiatExchangeCurrencyBottomSheet}
         component={FiatExchangeCurrencyBottomSheet}
+        // The token list always fills the sheet (it has filter chips), so use a fixed height. With
+        // dynamic sizing, the sheet could stop at a height from an early layout of the list on the
+        // New Architecture, and then the end of the list was below the screen.
+        options={{ enableDynamicSizing: false, snapPoints: [variables.height * 0.9] }}
       />
       <BottomSheet.Screen name={Screens.DemoModeAuthBlock} component={DemoModeAuthBlock} />
     </>

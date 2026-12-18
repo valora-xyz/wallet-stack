@@ -47,7 +47,7 @@ function addNeededImports(src: string): MergeResults {
     tag: 'wallet-stack/main-application-user-agent-imports',
     src,
     newSrc: imports.join('\n'),
-    anchor: /import expo\.modules\.ReactNativeHostWrapper/,
+    anchor: /import expo\.modules\.ApplicationLifecycleDispatcher/,
     offset: 1,
     comment: '//',
   })

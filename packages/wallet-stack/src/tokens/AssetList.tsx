@@ -6,7 +6,6 @@ import {
   RefreshControl,
   SectionList,
   SectionListData,
-  SectionListProps,
   StyleSheet,
   Text,
   View,
@@ -52,10 +51,9 @@ interface SectionData {
   appName?: string
 }
 
-const AnimatedSectionList =
-  Animated.createAnimatedComponent<
-    SectionListProps<TokenBalance | Position | NftWithNetworkId[], SectionData>
-  >(SectionList)
+const AnimatedSectionList = Animated.createAnimatedComponent(
+  SectionList<TokenBalance | Position | NftWithNetworkId[], SectionData>
+)
 
 const assetIsPosition = (asset: Position | TokenBalance | NftWithNetworkId[]): asset is Position =>
   'type' in asset && (asset.type === 'app-token' || asset.type === 'contract-position')
@@ -210,7 +208,7 @@ export default function AssetList({
 
   const NftGroup = ({ item }: { item: NftWithNetworkId[] }) => {
     return (
-      <View testID="NftGroup" style={styles.nftsPairingContainer}>
+      <View testID="NftGroup" collapsable={false} style={styles.nftsPairingContainer}>
         {item.map((nft, index) => (
           <NftItem key={index} item={nft} />
         ))}

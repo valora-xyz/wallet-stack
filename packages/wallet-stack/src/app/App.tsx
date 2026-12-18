@@ -37,8 +37,10 @@ Logger.debug('App/init', 'Current Language: ' + i18n.language)
 
 // Explicitly enable screens for react-native-screens
 enableScreens(true)
-// Prevent inactive screens from rerendering https://reactnavigation.org/docs/native-stack-navigator#freezeonblur
-enableFreeze(true)
+// Do not freeze inactive stack screens. With React 19.2 on the New Architecture, a frozen
+// screen below a screen that sets header options kept React committing in a loop, which used
+// most of the JS thread. The tab navigator still freezes its inactive tabs (freezeOnBlur).
+enableFreeze(false)
 
 const ignoreWarnings = [
   'componentWillReceiveProps',

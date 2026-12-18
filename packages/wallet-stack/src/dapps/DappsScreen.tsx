@@ -5,7 +5,6 @@ import {
   LayoutChangeEvent,
   RefreshControl,
   SectionList,
-  SectionListProps,
   StyleSheet,
   Text,
   View,
@@ -43,8 +42,7 @@ import Colors from 'src/styles/colors'
 import { typeScale } from 'src/styles/fonts'
 import { Spacing } from 'src/styles/styles'
 
-const AnimatedSectionList =
-  Animated.createAnimatedComponent<SectionListProps<Dapp, SectionData>>(SectionList)
+const AnimatedSectionList = Animated.createAnimatedComponent(SectionList<Dapp, SectionData>)
 export interface SectionData {
   data: DappWithCategoryNames[]
   sectionName: string

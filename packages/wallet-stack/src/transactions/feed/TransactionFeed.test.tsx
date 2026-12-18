@@ -425,7 +425,10 @@ describe('TransactionFeed', () => {
 
     fireEvent(tree.getByTestId('TransactionList'), 'onEndReached')
     await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(3))
-    expect(getNumTransactionItems(tree.getByTestId('TransactionList'))).toBe(11)
+    // The third page renders after the fetch resolves, so wait for it too
+    await waitFor(() =>
+      expect(getNumTransactionItems(tree.getByTestId('TransactionList'))).toBe(11)
+    )
   })
 
   it('renders GetStarted if transaction feed is empty', async () => {

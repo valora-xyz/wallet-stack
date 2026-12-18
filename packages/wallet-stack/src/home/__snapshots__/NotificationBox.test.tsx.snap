@@ -18,6 +18,7 @@ exports[`NotificationBox renders correctly for with all notifications 1`] = `
   >
     <View>
       <View
+        collapsable={false}
         style={
           {
             "margin": 16,
@@ -225,6 +226,7 @@ exports[`NotificationBox renders correctly for with all notifications 1`] = `
         </View>
       </View>
       <View
+        collapsable={false}
         style={
           {
             "margin": 16,
@@ -447,6 +449,7 @@ exports[`NotificationBox renders correctly for with all notifications 1`] = `
         </View>
       </View>
       <View
+        collapsable={false}
         style={
           {
             "margin": 16,
@@ -643,6 +646,7 @@ exports[`NotificationBox renders correctly for with all notifications 1`] = `
         </View>
       </View>
       <View
+        collapsable={false}
         style={
           {
             "margin": 16,

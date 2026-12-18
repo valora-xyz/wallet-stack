@@ -152,9 +152,12 @@ describe('DappShortcutTransactionRequest', () => {
         _estimatedGasUse: undefined,
       }))
     )
-    expect(getByTestId('DappShortcutTransactionRequest/RewardTransactionData')).toHaveTextContent(
-      JSON.stringify(expectedPreparedTransactions),
-      { exact: false }
+    // The transaction data renders after the transactions are prepared, so wait for it
+    await waitFor(() =>
+      expect(getByTestId('DappShortcutTransactionRequest/RewardTransactionData')).toHaveTextContent(
+        JSON.stringify(expectedPreparedTransactions),
+        { exact: false }
+      )
     )
 
     fireEvent.press(getByText('allow'))

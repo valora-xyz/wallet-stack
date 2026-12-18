@@ -24,8 +24,9 @@ const WebView = React.forwardRef<WebViewRef, WebViewProps>(
       <RNWebView
         ref={ref}
         testID="RNWebView"
-        // Matches UIScrollView behavior on iOS
-        decelerationRate="normal"
+        // Matches UIScrollView behavior on iOS. The prop is iOS only: on Android with the New
+        // Architecture the string value crashes the native WebView.
+        decelerationRate={Platform.OS === 'ios' ? 'normal' : undefined}
         {...passThroughProps}
         style={SHOULD_USE_OPACITY_HACK ? [style, styles.opacityHack] : style}
         onError={onErrorHandler}
