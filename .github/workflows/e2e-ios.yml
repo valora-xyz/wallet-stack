@@ -86,7 +86,7 @@ jobs:
         # against older headers would be reused and fail to link.
         run: |
           RN_VERSION=$(node -p "require('react-native/package.json').version")
-          echo "CCACHE_PREFIX=ios-ccache-$RUNNER_ARCH-xcode-26.4.1-rn-$RN_VERSION-" >> "$GITHUB_ENV"
+          echo "IOS_CCACHE_RESTORE_PREFIX=ios-ccache-$RUNNER_ARCH-xcode-26.4.1-rn-$RN_VERSION-" >> "$GITHUB_ENV"
           echo "CCACHE_KEY=ios-ccache-$RUNNER_ARCH-xcode-26.4.1-rn-$RN_VERSION-$DEPENDENCIES" >> "$GITHUB_ENV"
           echo "PODS_KEY=ios-pods-$DEPENDENCIES" >> "$GITHUB_ENV"
         env:
@@ -97,7 +97,7 @@ jobs:
         with:
           path: ~/Library/Caches/ccache
           key: ${{ env.CCACHE_KEY }}
-          restore-keys: ${{ env.CCACHE_PREFIX }}
+          restore-keys: ${{ env.IOS_CCACHE_RESTORE_PREFIX }}
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: steps.full.outputs.build == 'true'
         id: pods
