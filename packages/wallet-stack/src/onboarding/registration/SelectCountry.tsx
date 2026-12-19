@@ -60,7 +60,7 @@ export default function SelectCountry({ route }: Props) {
       </View>
       <FlatList
         contentContainerStyle={{ paddingBottom: inset.bottom }}
-        keyboardShouldPersistTaps={true}
+        keyboardShouldPersistTaps="always"
         style={styles.container}
         data={filteredCountries}
         extraData={selectedCountryCodeAlpha2}

@@ -5,6 +5,7 @@ const withCustomGradleProperties = require('./plugins/withCustomGradleProperties
 const withDesugaring = require('./plugins/withDesugaring')
 const withConditionalDetox = require('./plugins/withConditionalDetox')
 const withFmtConstevalFix = require('./plugins/withFmtConstevalFix')
+const withFirebaseAppConfigure = require('./plugins/withFirebaseAppConfigure')
 
 const APP_REGISTRY_NAME = 'Valora'
 
@@ -149,6 +150,11 @@ module.exports = () => {
         [
           'expo-build-properties',
           {
+            android: {
+              // Expo SDK 58 turns on R8 in release builds by default. Keep it off until the
+              // release build is tested for reflection issues with R8.
+              enableMinifyInReleaseBuilds: false,
+            },
             ios: {
               // Minimum iOS version we support
               deploymentTarget: '16.4',
@@ -199,6 +205,7 @@ module.exports = () => {
         ],
         ...(firebaseEnabled
           ? [
+              withFirebaseAppConfigure,
               '@react-native-firebase/app',
               '@react-native-firebase/auth',
               '@react-native-firebase/messaging',

@@ -35,6 +35,7 @@ jest.mock('src/config', () => ({
 }))
 
 const DEVICE_HEIGHT = 850
+const DEVICE_WIDTH = 400
 
 const TWO_DAYS_MS = 2 * 24 * 60 * 1000
 const BACKUP_TIME = new Date().getTime() - TWO_DAYS_MS
@@ -101,10 +102,10 @@ const layoutNotificationList = (screen: ReturnType<typeof render>) => {
     })
   })
 
-  // compute list layout
+  // compute list layout. React Native 0.88+ counts no item as viewable while the list width is 0.
   fireEvent(notificationList, 'layout', {
     nativeEvent: {
-      layout: { height: DEVICE_HEIGHT },
+      layout: { height: DEVICE_HEIGHT, width: DEVICE_WIDTH },
     },
   })
 }
