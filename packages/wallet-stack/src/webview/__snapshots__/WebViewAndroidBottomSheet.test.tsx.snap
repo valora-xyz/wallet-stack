@@ -150,6 +150,7 @@ exports[`WebViewAndroidBottomSheet renders correctly when visible 1`] = `
         focusable={true}
         nativeBackgroundAndroid={
           {
+            "alpha": null,
             "borderless": false,
             "color": 640691749,
             "rippleRadius": undefined,
@@ -211,6 +212,7 @@ exports[`WebViewAndroidBottomSheet renders correctly when visible 1`] = `
         focusable={true}
         nativeBackgroundAndroid={
           {
+            "alpha": null,
             "borderless": false,
             "color": 640691749,
             "rippleRadius": undefined,

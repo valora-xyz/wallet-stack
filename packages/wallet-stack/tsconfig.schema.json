@@ -1,0 +1,9 @@
+{
+  // typescript-json-schema bundles TypeScript 4.9, which does not know the Bundler module
+  // resolution. Node16 resolves the same types for the root state.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "moduleResolution": "Node16",
+    "module": "Node16"
+  }
+}
