@@ -12,15 +12,15 @@ on:
         default: false
 
 env:
-  # Expo SDK 55 needs Xcode 26 or later. Xcode 26.2 is the EAS default for SDK 55.
-  # The iOS 18.5 simulator runtime is installed on macos-15 and works with this Xcode.
-  XCODE_PATH: /Applications/Xcode_26.2.app
+  # Expo SDK 56 needs Xcode 26.4 or later. Only the macos-26 image has it.
+  # That image has no iOS 18 simulator runtime, so the tests use the iOS 26.4 simulator.
+  XCODE_PATH: /Applications/Xcode_26.4.1.app
   APP_ARTIFACT: ios-${{ inputs.ios-version }}-app
 
 jobs:
   build:
     name: iOS build (${{ inputs.ios-version }})
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 90
     env:
       # Applies to every target: build only the simulator architecture of the runner,
@@ -48,7 +48,7 @@ jobs:
           path: |
             apps/valora/ios/build/Build/Products/Release-iphonesimulator/Valoradev.app
             apps/valora/ios/Pods/hermes-engine/destroot/bin/hermesc
-          key: ios-app-${{ runner.arch }}-xcode-26.2-${{ steps.fingerprint.outputs.hash }}-${{ hashFiles('.github/workflows/e2e-ios.yml', 'apps/valora/detox.config.js', 'patches/**') }}
+          key: ios-app-${{ runner.arch }}-xcode-26.4.1-${{ steps.fingerprint.outputs.hash }}-${{ hashFiles('.github/workflows/e2e-ios.yml', 'apps/valora/detox.config.js', 'patches/**') }}
       - name: Reuse native build
         # Only the JavaScript changed: bundle it into the cached app. On any error, do the full build.
         id: reuse
@@ -83,7 +83,7 @@ jobs:
         if: steps.full.outputs.build == 'true'
         # One cache entry per dependency set
         run: |
-          echo "CCACHE_KEY=ios-ccache-$RUNNER_ARCH-xcode-26.2-$DEPENDENCIES" >> "$GITHUB_ENV"
+          echo "CCACHE_KEY=ios-ccache-$RUNNER_ARCH-xcode-26.4.1-$DEPENDENCIES" >> "$GITHUB_ENV"
           echo "PODS_KEY=ios-pods-$DEPENDENCIES" >> "$GITHUB_ENV"
         env:
           DEPENDENCIES: ${{ hashFiles('yarn.lock', 'patches/*.patch') }}
@@ -93,7 +93,7 @@ jobs:
         with:
           path: ~/Library/Caches/ccache
           key: ${{ env.CCACHE_KEY }}
-          restore-keys: ios-ccache-${{ runner.arch }}-xcode-26.2-
+          restore-keys: ios-ccache-${{ runner.arch }}-xcode-26.4.1-
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: steps.full.outputs.build == 'true'
         id: pods
@@ -147,7 +147,7 @@ jobs:
     # One simulator per runner: two simulators overloaded the 3-core hosted Mac
     name: iOS test (${{ inputs.ios-version }}, ${{ matrix.group }})
     # Starts together with the build: the simulator warm-up and setup run while the app builds
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 150
     strategy:
       fail-fast: false

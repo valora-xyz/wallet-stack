@@ -48,7 +48,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.backgroundOnboardingComplete,
   },
   backgroundImage: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     resizeMode: 'stretch',
     width: undefined,
     height: undefined,

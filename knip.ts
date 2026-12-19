@@ -81,6 +81,7 @@ const config: KnipConfig = {
         'ts-node', // used in workflows run by github actions from the Valora app dir
         '@types/jest',
         '@tsconfig/node-lts', // used in plugin/tsconfig.json
+        '@react-native/babel-preset', // used in babel.config.js for jest
       ],
       ignore: [
         'src/redux/reducersForSchemaGeneration.ts', // used for root state schema generation

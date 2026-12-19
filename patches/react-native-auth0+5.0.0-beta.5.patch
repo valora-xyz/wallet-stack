@@ -1,0 +1,22 @@
+diff --git a/node_modules/react-native-auth0/src/specs/NativeA0Auth0.ts b/node_modules/react-native-auth0/src/specs/NativeA0Auth0.ts
+index e0ba4dc..752319f 100644
+--- a/node_modules/react-native-auth0/src/specs/NativeA0Auth0.ts
++++ b/node_modules/react-native-auth0/src/specs/NativeA0Auth0.ts
+@@ -22,7 +22,7 @@ export interface Spec extends TurboModule {
+     clientId: string,
+     domain: string,
+     localAuthenticationOptions:
+-      | { [key: string]: string | Int32 | boolean }
++      | { [key: string]: string | number | boolean }
+       | undefined
+   ): Promise<void>;
+ 
+@@ -30,7 +30,7 @@ export interface Spec extends TurboModule {
+    * Save credentials
+    */
+   saveCredentials(credentials: {
+-    [key: string]: string | Int32;
++    [key: string]: string | number;
+   }): Promise<void>;
+ 
+   /**
