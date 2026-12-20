@@ -15,13 +15,14 @@ index 726dcb8..24074c5 100644
  @implementation QuickBase64Module
  
  @synthesize bridge = _bridge;
-@@ -20,15 +26,15 @@ - (void)setBridge:(RCTBridge *)bridge {
+@@ -20,15 +26,16 @@ - (void)setBridge:(RCTBridge *)bridge {
  }
  
  RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(install) {
 -  RCTCxxBridge *cxxBridge = (RCTCxxBridge *)_bridge;
 -  if (cxxBridge == nil || cxxBridge.runtime == nil) {
-+  void *runtime = [_bridge respondsToSelector:@selector(runtime)] ? [_bridge runtime] : nil;
++  // RCTBridgeProxy is an NSProxy: it implements -runtime, but -respondsToSelector: says NO
++  void *runtime = [_bridge runtime];
 +  if (runtime == nil) {
      NSLog(@"[QuickBase64] Could not access JSI runtime");
      return @false;
