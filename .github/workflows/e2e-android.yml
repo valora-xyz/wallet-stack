@@ -100,7 +100,12 @@ jobs:
             echo "ERROR: Could not extract compileSdk version"
             exit 1
           fi
-          echo "ANDROID_COMPILE_SDK_VERSION=$COMPILE_SDK" >> $GITHUB_ENV
+          # From API 37 the SDK package name has the minor version (android-37.0)
+          if [[ "$COMPILE_SDK" -ge 37 ]]; then
+            echo "ANDROID_PLATFORM=android-$COMPILE_SDK.0" >> $GITHUB_ENV
+          else
+            echo "ANDROID_PLATFORM=android-$COMPILE_SDK" >> $GITHUB_ENV
+          fi
       - name: Setup runner
         if: steps.full.outputs.build == 'true'
         run: |
@@ -112,9 +117,7 @@ jobs:
           set -o pipefail
 
           # Install Android SDK (a no-op when the image has these already)
-          # From API 37 the package name has the minor version (android-37.0)
-          sdkmanager "platform-tools" "platforms;android-${{ env.ANDROID_COMPILE_SDK_VERSION }}" ||
-            sdkmanager "platforms;android-${{ env.ANDROID_COMPILE_SDK_VERSION }}.0"
+          sdkmanager "platform-tools" "platforms;${{ env.ANDROID_PLATFORM }}"
         shell: bash
       - name: Create Detox Build
         # A build-only run has nothing to add when the caches for this yarn.lock and this fingerprint exist already
