@@ -1,3 +1,34 @@
+diff --git a/node_modules/detox/android/detox/src/full/java/com/wix/detox/reactnative/idlingresources/storage/AsyncStorageIdlingResource.kt b/node_modules/detox/android/detox/src/full/java/com/wix/detox/reactnative/idlingresources/storage/AsyncStorageIdlingResource.kt
+index 2b36ed6..5dd7287 100644
+--- a/node_modules/detox/android/detox/src/full/java/com/wix/detox/reactnative/idlingresources/storage/AsyncStorageIdlingResource.kt
++++ b/node_modules/detox/android/detox/src/full/java/com/wix/detox/reactnative/idlingresources/storage/AsyncStorageIdlingResource.kt
+@@ -23,17 +23,23 @@ class AsyncStorageIdlingResource @JvmOverloads constructor(
+     private var idleCheckTask: Runnable? = null
+     private val idleCheckTaskImpl = Runnable {
+         val module = getModuleReflected() ?: return@Runnable
+-        with(module.sexecutor) {
++        val idle = with(module.sexecutor) {
+             synchronized(executor()) {
+                 if (hasPendingTasks()) {
+                     executeTask(idleCheckTask!!)
++                    false
+                 } else {
+                     clearIdleCheckTask()
+-                    notifyIdle()
++                    true
+                 }
+             }
+         }
+-
++        // Notify outside the executor lock. The callback (StabilizedIdlingResource) takes its own
++        // lock, and Espresso's checkIdle takes the two locks in the reverse order, so notifying
++        // while holding the executor lock can deadlock the main thread.
++        if (idle) {
++            notifyIdle()
++        }
+     }
+ 
+     override fun getName(): String = javaClass.name
 diff --git a/node_modules/detox/ios-patches/uiscene-payloads.diff b/node_modules/detox/ios-patches/uiscene-payloads.diff
 new file mode 100644
 index 0000000..b54360b
