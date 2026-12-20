@@ -112,7 +112,7 @@
     "@types/yargs": "^17.0.32",
     "@walletconnect/sign-client": "2.21.9",
     "chalk": "^4.0.0",
-    "detox": "^20.45.1",
+    "detox": "^20.51.4",
     "dotenv": "^16.3.1",
     "ethers": "^5.7.2",
     "expect": "^29.7.0",
