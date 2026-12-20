@@ -1,0 +1,36 @@
+diff --git a/node_modules/react-native-quick-base64/ios/QuickBase64Module.mm b/node_modules/react-native-quick-base64/ios/QuickBase64Module.mm
+index 726dcb8..24074c5 100644
+--- a/node_modules/react-native-quick-base64/ios/QuickBase64Module.mm
++++ b/node_modules/react-native-quick-base64/ios/QuickBase64Module.mm
+@@ -3,6 +3,12 @@
+ #import <React/RCTUtils.h>
+ #import "../cpp/react-native-quick-base64.h"
+ 
++// React Native 0.88 removed RCTCxxBridge. The bridge (RCTBridgeProxy without the legacy
++// architecture) still answers -runtime.
++@interface RCTBridge (QuickBase64Runtime)
++- (void *)runtime;
++@end
++
+ @implementation QuickBase64Module
+ 
+ @synthesize bridge = _bridge;
+@@ -20,15 +26,15 @@ - (void)setBridge:(RCTBridge *)bridge {
+ }
+ 
+ RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(install) {
+-  RCTCxxBridge *cxxBridge = (RCTCxxBridge *)_bridge;
+-  if (cxxBridge == nil || cxxBridge.runtime == nil) {
++  void *runtime = [_bridge respondsToSelector:@selector(runtime)] ? [_bridge runtime] : nil;
++  if (runtime == nil) {
+     NSLog(@"[QuickBase64] Could not access JSI runtime");
+     return @false;
+   }
+ 
+   @try {
+     NSLog(@"[QuickBase64] Installing JSI bindings...");
+-    installBase64(*(facebook::jsi::Runtime *)cxxBridge.runtime);
++    installBase64(*(facebook::jsi::Runtime *)runtime);
+     NSLog(@"[QuickBase64] JSI bindings installed");
+     return @true;
+   } @catch (NSException *exception) {
