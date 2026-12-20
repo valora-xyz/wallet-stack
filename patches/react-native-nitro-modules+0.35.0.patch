@@ -1,0 +1,17 @@
+diff --git a/node_modules/react-native-nitro-modules/ios/turbomodule/NativeNitroModules+NewArch.mm b/node_modules/react-native-nitro-modules/ios/turbomodule/NativeNitroModules+NewArch.mm
+index 2086ac3..979e33d 100644
+--- a/node_modules/react-native-nitro-modules/ios/turbomodule/NativeNitroModules+NewArch.mm
++++ b/node_modules/react-native-nitro-modules/ios/turbomodule/NativeNitroModules+NewArch.mm
+@@ -34,6 +34,12 @@ @implementation NativeNitroModules {
+ }
+ RCT_EXPORT_MODULE(NitroModules)
+ 
++// React Native 0.87+ only calls this variant (backport of the upstream fix)
++- (void)installJSIBindingsWithRuntime:(jsi::Runtime&)runtime callInvoker:(const std::shared_ptr<react::CallInvoker>&)callInvoker {
++  _callInvoker = callInvoker;
++  [self installJSIBindingsWithRuntime:runtime];
++}
++
+ - (void)installJSIBindingsWithRuntime:(jsi::Runtime&)runtime {
+   // 1. Get CallInvoker we cached statically
+   std::shared_ptr<react::CallInvoker> callInvoker = _callInvoker.lock();

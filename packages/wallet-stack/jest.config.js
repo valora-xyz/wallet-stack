@@ -20,6 +20,8 @@ module.exports = {
   },
   modulePathIgnorePatterns: ['<rootDir>/node_modules/(.*)/node_modules/react-native'],
   preset: '@react-native/jest-preset',
+  // Reanimated 4.7+ resolves its web (JS) implementation in Jest only through its resolver
+  resolver: 'react-native-reanimated/jest/resolver',
   setupFilesAfterEnv: ['<rootDir>/jest_setup.ts', 'react-native-gesture-handler/jestSetup.js'],
   testPathIgnorePatterns: ['/node_modules/', '<rootDir>/e2e'],
   transform: {

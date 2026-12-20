@@ -102,11 +102,7 @@ export class App extends React.Component<Props> {
                 appStartedMillis={this.props.appStartedMillis}
                 reactLoadTime={this.reactLoadTime}
               >
-                <StatusBar
-                  backgroundColor="transparent"
-                  barStyle={this.isDarkTheme ? 'light-content' : 'dark-content'}
-                  translucent
-                />
+                <StatusBar barStyle={this.isDarkTheme ? 'light-content' : 'dark-content'} />
                 <ErrorBoundary>
                   <GestureHandlerRootView style={{ flex: 1 }}>
                     <BottomSheetModalProvider>

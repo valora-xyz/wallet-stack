@@ -49,6 +49,11 @@
       [
         "expo-build-properties",
         {
+          "android": {
+            // Expo SDK 58 turns on R8 in release builds by default. Keep it off until the
+            // release build is tested for reflection issues with R8.
+            "enableMinifyInReleaseBuilds": false
+          },
           "ios": {
             // Minimum iOS version we support
             "deploymentTarget": "16.4",

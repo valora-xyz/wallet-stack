@@ -15,6 +15,10 @@
     "jsx": "react",
     "lib": ["es7", "esnext", "dom"],
     "moduleResolution": "Bundler",
+    // React Native 0.87+ (Expo SDK 58) makes the Strict TypeScript API the default.
+    // Keep the legacy types until the code is migrated; React Native removes this
+    // opt-out after 0.89. https://reactnative.dev/docs/strict-typescript-api
+    "customConditions": ["react-native-legacy-deep-imports"],
     "module": "ESNext",
     "noEmit": true,
     "noImplicitAny": true,

@@ -950,8 +950,11 @@ describe('SwapScreen', () => {
       expect(within(swapFromContainer).getByTestId('SwapAmountInput/Input').props.value).toBe(
         expectedFromAmount
       )
-      expect(within(swapToContainer).getByTestId('SwapAmountInput/Input').props.value).toBe(
-        expectedToAmount
+      // The "to" amount comes from an effect after the new quote renders, so it can be one render later
+      await waitFor(() =>
+        expect(within(swapToContainer).getByTestId('SwapAmountInput/Input').props.value).toBe(
+          expectedToAmount
+        )
       )
       expect(getByText('swapScreen.confirmSwap')).not.toBeDisabled()
     }
