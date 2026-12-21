@@ -1,3 +1,23 @@
+diff --git a/node_modules/@react-navigation/native-stack/lib/commonjs/views/NativeStackView.native.js b/node_modules/@react-navigation/native-stack/lib/commonjs/views/NativeStackView.native.js
+index fb471c3..aa5fa17 100644
+--- a/node_modules/@react-navigation/native-stack/lib/commonjs/views/NativeStackView.native.js
++++ b/node_modules/@react-navigation/native-stack/lib/commonjs/views/NativeStackView.native.js
+@@ -59,6 +59,7 @@ const SceneView = ({
+     animationDuration,
+     animationTypeForReplace = 'push',
+     fullScreenGestureShadowEnabled = true,
++    scrollEdgeEffects,
+     gestureEnabled,
+     gestureDirection = presentation === 'card' ? 'horizontal' : 'vertical',
+     gestureResponseDistance,
+@@ -204,6 +205,7 @@ const SceneView = ({
+         customAnimationOnSwipe: animationMatchesGesture,
+         fullScreenSwipeEnabled: fullScreenGestureEnabled,
+         fullScreenSwipeShadowEnabled: fullScreenGestureShadowEnabled,
++        scrollEdgeEffects: scrollEdgeEffects,
+         freezeOnBlur: freezeOnBlur,
+         gestureEnabled: _reactNative.Platform.OS === 'android' ?
+         // This prop enables handling of system back gestures on Android
 diff --git a/node_modules/@react-navigation/native-stack/lib/commonjs/views/useHeaderConfigProps.js b/node_modules/@react-navigation/native-stack/lib/commonjs/views/useHeaderConfigProps.js
 index dfea6a9..885bc0c 100644
 --- a/node_modules/@react-navigation/native-stack/lib/commonjs/views/useHeaderConfigProps.js
@@ -28,6 +48,26 @@ index dfea6a9..885bc0c 100644
        children: headerRightElement
      }) : null, hasHeaderSearchBar ? /*#__PURE__*/(0, _jsxRuntime.jsx)(_reactNativeScreens.ScreenStackHeaderSearchBarView, {
        children: /*#__PURE__*/(0, _jsxRuntime.jsx)(_reactNativeScreens.SearchBar, {
+diff --git a/node_modules/@react-navigation/native-stack/lib/module/views/NativeStackView.native.js b/node_modules/@react-navigation/native-stack/lib/module/views/NativeStackView.native.js
+index 0f59fb0..ea257b5 100644
+--- a/node_modules/@react-navigation/native-stack/lib/module/views/NativeStackView.native.js
++++ b/node_modules/@react-navigation/native-stack/lib/module/views/NativeStackView.native.js
+@@ -53,6 +53,7 @@ const SceneView = ({
+     animationDuration,
+     animationTypeForReplace = 'push',
+     fullScreenGestureShadowEnabled = true,
++    scrollEdgeEffects,
+     gestureEnabled,
+     gestureDirection = presentation === 'card' ? 'horizontal' : 'vertical',
+     gestureResponseDistance,
+@@ -198,6 +199,7 @@ const SceneView = ({
+         customAnimationOnSwipe: animationMatchesGesture,
+         fullScreenSwipeEnabled: fullScreenGestureEnabled,
+         fullScreenSwipeShadowEnabled: fullScreenGestureShadowEnabled,
++        scrollEdgeEffects: scrollEdgeEffects,
+         freezeOnBlur: freezeOnBlur,
+         gestureEnabled: Platform.OS === 'android' ?
+         // This prop enables handling of system back gestures on Android
 diff --git a/node_modules/@react-navigation/native-stack/lib/module/views/useHeaderConfigProps.js b/node_modules/@react-navigation/native-stack/lib/module/views/useHeaderConfigProps.js
 index fcd18fd..efeaf48 100644
 --- a/node_modules/@react-navigation/native-stack/lib/module/views/useHeaderConfigProps.js
@@ -59,7 +99,7 @@ index fcd18fd..efeaf48 100644
      }) : null, hasHeaderSearchBar ? /*#__PURE__*/_jsx(ScreenStackHeaderSearchBarView, {
        children: /*#__PURE__*/_jsx(SearchBar, {
 diff --git a/node_modules/@react-navigation/native-stack/lib/typescript/commonjs/src/types.d.ts b/node_modules/@react-navigation/native-stack/lib/typescript/commonjs/src/types.d.ts
-index 2d74c68..02fc7c1 100644
+index 2d74c68..b1ae683 100644
 --- a/node_modules/@react-navigation/native-stack/lib/typescript/commonjs/src/types.d.ts
 +++ b/node_modules/@react-navigation/native-stack/lib/typescript/commonjs/src/types.d.ts
 @@ -241,10 +241,20 @@ export type NativeStackNavigationOptions = {
@@ -83,8 +123,20 @@ index 2d74c68..02fc7c1 100644
      /**
       * String or a function that returns a React Element to be used by the header.
       * Defaults to screen `title` or route name.
+@@ -431,6 +441,11 @@ export type NativeStackNavigationOptions = {
+      * @platform ios
+      */
+     fullScreenGestureShadowEnabled?: boolean;
++    /**
++     * Scroll edge effect of the content scroll view for each edge.
++     * Only supported on iOS 26.0 and later.
++     */
++    scrollEdgeEffects?: ScreenProps['scrollEdgeEffects'];
+     /**
+      * Whether you can use gestures to dismiss this screen. Defaults to `true`.
+      *
 diff --git a/node_modules/@react-navigation/native-stack/lib/typescript/module/src/types.d.ts b/node_modules/@react-navigation/native-stack/lib/typescript/module/src/types.d.ts
-index 2d74c68..02fc7c1 100644
+index 2d74c68..b1ae683 100644
 --- a/node_modules/@react-navigation/native-stack/lib/typescript/module/src/types.d.ts
 +++ b/node_modules/@react-navigation/native-stack/lib/typescript/module/src/types.d.ts
 @@ -241,10 +241,20 @@ export type NativeStackNavigationOptions = {
@@ -108,8 +160,20 @@ index 2d74c68..02fc7c1 100644
      /**
       * String or a function that returns a React Element to be used by the header.
       * Defaults to screen `title` or route name.
+@@ -431,6 +441,11 @@ export type NativeStackNavigationOptions = {
+      * @platform ios
+      */
+     fullScreenGestureShadowEnabled?: boolean;
++    /**
++     * Scroll edge effect of the content scroll view for each edge.
++     * Only supported on iOS 26.0 and later.
++     */
++    scrollEdgeEffects?: ScreenProps['scrollEdgeEffects'];
+     /**
+      * Whether you can use gestures to dismiss this screen. Defaults to `true`.
+      *
 diff --git a/node_modules/@react-navigation/native-stack/src/types.tsx b/node_modules/@react-navigation/native-stack/src/types.tsx
-index 2a885ea..fc6c714 100644
+index 2a885ea..67c2068 100644
 --- a/node_modules/@react-navigation/native-stack/src/types.tsx
 +++ b/node_modules/@react-navigation/native-stack/src/types.tsx
 @@ -281,10 +281,20 @@ export type NativeStackNavigationOptions = {
@@ -133,6 +197,38 @@ index 2a885ea..fc6c714 100644
    /**
     * String or a function that returns a React Element to be used by the header.
     * Defaults to screen `title` or route name.
+@@ -475,6 +485,11 @@ export type NativeStackNavigationOptions = {
+    * @platform ios
+    */
+   fullScreenGestureShadowEnabled?: boolean;
++  /**
++   * Scroll edge effect of the content scroll view for each edge.
++   * Only supported on iOS 26.0 and later.
++   */
++  scrollEdgeEffects?: ScreenProps['scrollEdgeEffects'];
+   /**
+    * Whether you can use gestures to dismiss this screen. Defaults to `true`.
+    *
+diff --git a/node_modules/@react-navigation/native-stack/src/views/NativeStackView.native.tsx b/node_modules/@react-navigation/native-stack/src/views/NativeStackView.native.tsx
+index 7319abc..4810b69 100644
+--- a/node_modules/@react-navigation/native-stack/src/views/NativeStackView.native.tsx
++++ b/node_modules/@react-navigation/native-stack/src/views/NativeStackView.native.tsx
+@@ -107,6 +107,7 @@ const SceneView = ({
+     animationDuration,
+     animationTypeForReplace = 'push',
+     fullScreenGestureShadowEnabled = true,
++    scrollEdgeEffects,
+     gestureEnabled,
+     gestureDirection = presentation === 'card' ? 'horizontal' : 'vertical',
+     gestureResponseDistance,
+@@ -293,6 +294,7 @@ const SceneView = ({
+           customAnimationOnSwipe={animationMatchesGesture}
+           fullScreenSwipeEnabled={fullScreenGestureEnabled}
+           fullScreenSwipeShadowEnabled={fullScreenGestureShadowEnabled}
++          scrollEdgeEffects={scrollEdgeEffects}
+           freezeOnBlur={freezeOnBlur}
+           gestureEnabled={
+             Platform.OS === 'android'
 diff --git a/node_modules/@react-navigation/native-stack/src/views/useHeaderConfigProps.tsx b/node_modules/@react-navigation/native-stack/src/views/useHeaderConfigProps.tsx
 index dc80d36..4c5dcd2 100644
 --- a/node_modules/@react-navigation/native-stack/src/views/useHeaderConfigProps.tsx
