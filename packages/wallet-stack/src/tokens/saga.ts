@@ -22,6 +22,7 @@ import {
 import { NetworkId } from 'src/transactions/types'
 import Logger from 'src/utils/Logger'
 import { ensureError } from 'src/utils/ensureError'
+import { fetchWithRetry } from 'src/utils/fetchWithRetry'
 import { fetchWithTimeout } from 'src/utils/fetchWithTimeout'
 import { publicClient } from 'src/viem'
 import networkConfig, { networkIdToNetwork } from 'src/web3/networkConfig'
@@ -38,23 +39,28 @@ export interface FetchedTokenBalance {
   balance: string
 }
 
-export async function fetchTokenBalancesForAddress(
-  address: string
-): Promise<FetchedTokenBalance[]> {
-  const networkIds = getSupportedNetworkIds()
-
+function getTokenBalancesUrl(address: string) {
   const url = new URL(networkConfig.getWalletBalancesUrl)
   url.searchParams.set('address', address)
-  url.searchParams.set('networkIds', networkIds.join(','))
+  url.searchParams.set('networkIds', getSupportedNetworkIds().join(','))
+  return url.toString()
+}
 
-  const response = await fetchWithTimeout(url.toString())
-
+async function parseTokenBalances(response: Response): Promise<FetchedTokenBalance[]> {
   if (!response.ok) {
     throw new Error(`Failed to fetch token balances: ${response.status} ${response.statusText}`)
   }
+  return response.json()
+}
 
-  const userBalances = await response.json()
-  return userBalances
+async function fetchTokenBalancesForAddress(address: string): Promise<FetchedTokenBalance[]> {
+  return parseTokenBalances(await fetchWithTimeout(getTokenBalancesUrl(address)))
+}
+
+// For flows that wait for the balances, like a wallet restore: retries network and server errors
+export function* fetchTokenBalancesForAddressWithRetry(address: string) {
+  const response = yield* call(fetchWithRetry, getTokenBalancesUrl(address))
+  return yield* call(parseTokenBalances, response)
 }
 
 export async function fetchTokenBalancesForAddressByTokenId(address: string) {

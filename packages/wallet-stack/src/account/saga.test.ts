@@ -204,6 +204,8 @@ describe('initializeAccount', () => {
           'Content-Type': 'application/json',
           authorization: `${networkConfig.authHeaderIssuer} 0xabc:some signed message`,
         },
+        // fetchWithTimeout aborts a request that takes too long
+        signal: expect.any(AbortSignal),
       }
     )
     expect(AppAnalytics.track).toHaveBeenCalledWith(OnboardingEvents.initialize_account_complete)
