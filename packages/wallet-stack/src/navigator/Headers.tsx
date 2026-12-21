@@ -58,23 +58,27 @@ export const nuxNavigationOptions: NativeStackNavigationOptions = {
   headerTransparent: true,
   // Prevents double back button on Android
   headerBackVisible: false,
-  headerLeft: ({ canGoBack }) => (canGoBack ? <BackButton /> : <View />),
-  headerRight: () => <View />,
+  // Return null, not an empty View: from the iOS 27 SDK (Liquid Glass) every non-null
+  // header item gets a glass capsule, so an empty View shows as an empty capsule
+  headerLeft: ({ canGoBack }) => (canGoBack ? <BackButton /> : null),
   headerTitle: () => <DisconnectBanner />,
   headerStyle: {
     backgroundColor: 'transparent',
   },
+  // Hide the Liquid Glass capsules around header buttons on iOS 26+
+  headerLeftBackgroundVisible: false,
+  headerRightBackgroundVisible: false,
 }
 
 export const nuxNavigationOptionsOnboarding: NativeStackNavigationOptions = {
   ...nuxNavigationOptions,
   headerLeft: ({ canGoBack }) =>
-    canGoBack ? <BackButton color={Colors.navigationTopPrimary} /> : <View />,
+    canGoBack ? <BackButton color={Colors.navigationTopPrimary} /> : null,
 }
 
 export const nuxNavigationOptionsNoBackButton: NativeStackNavigationOptions = {
   ...nuxNavigationOptions,
-  headerLeft: () => <View />,
+  headerLeft: () => null,
 }
 
 export const emptyHeader: NativeStackNavigationOptions = {
@@ -88,6 +92,9 @@ export const emptyHeader: NativeStackNavigationOptions = {
   headerStyle: {
     backgroundColor: Colors.backgroundPrimary,
   },
+  // Hide the Liquid Glass capsules around header buttons on iOS 26+
+  headerLeftBackgroundVisible: false,
+  headerRightBackgroundVisible: false,
 }
 
 export const drawerHeader: NativeStackNavigationOptions = {
