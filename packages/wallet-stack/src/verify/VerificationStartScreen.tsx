@@ -117,7 +117,7 @@ function VerificationStartScreen({
     navigation.setOptions({
       headerTitle: title,
       headerRight: () =>
-        !route.params?.hasOnboarded && (
+        route.params?.hasOnboarded ? null : (
           <TopBarTextButton
             title={t('skip')}
             testID="PhoneVerificationSkipHeader"
@@ -125,7 +125,7 @@ function VerificationStartScreen({
             titleStyle={{ color: colors.navigationTopPrimary }}
           />
         ),
-      headerLeft: () => route.params?.hasOnboarded && <BackButton />,
+      headerLeft: () => (route.params?.hasOnboarded ? <BackButton /> : null),
       // Disable iOS back during onboarding
       gestureEnabled: !!route.params?.hasOnboarded,
     })
