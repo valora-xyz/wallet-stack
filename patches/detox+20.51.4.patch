@@ -232,6 +232,20 @@ index 90740c9..842f4f9 100755
  detoxXctestRunnerDirPath="$HOME/Library/Detox/ios/xcuitest-runner/${sha1}"
  
  function prepareAndBuildXctestRunner () {
+diff --git a/node_modules/detox/src/devices/common/drivers/ios/tools/AppleSimUtils.js b/node_modules/detox/src/devices/common/drivers/ios/tools/AppleSimUtils.js
+index e722f16..600ada4 100644
+--- a/node_modules/detox/src/devices/common/drivers/ios/tools/AppleSimUtils.js
++++ b/node_modules/detox/src/devices/common/drivers/ios/tools/AppleSimUtils.js
+@@ -252,7 +252,8 @@ class AppleSimUtils {
+     const frameworkPath = await environment.getFrameworkPath();
+     const effectiveArch = arch && (await this._isArchArgumentAccessible(udid)) ? arch : undefined;
+     const result = await this._launchMagically(frameworkPath, udid, bundleId, launchArgs, languageAndLocale, effectiveArch);
+-    await this._printLoggingHint(udid, bundleId);
++    // No _printLoggingHint here: its `simctl get_app_container` only builds a log line, and right
++    // after a launch it sometimes took over 80 s in CI, which held up the whole launch
+ 
+     return this._parseLaunchId(result);
+   }
 diff --git a/node_modules/detox/src/utils/environment.js b/node_modules/detox/src/utils/environment.js
 index 3fffe45..87d083b 100644
 --- a/node_modules/detox/src/utils/environment.js
