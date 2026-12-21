@@ -39,7 +39,7 @@ function addResetKeychainFunction(src: string) {
     tag: 'wallet-stack/app-delegate-reset-keychain-function',
     src,
     newSrc: RESET_KEYCHAIN_FUNCTION,
-    anchor: /public class AppDelegate: ExpoAppDelegate/,
+    anchor: /^(public )?class AppDelegate: ExpoAppDelegate/m,
     offset: 1,
     comment: '//',
   })

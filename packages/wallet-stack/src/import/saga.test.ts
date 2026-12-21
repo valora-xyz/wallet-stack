@@ -1,3 +1,4 @@
+import { FetchMock } from 'jest-fetch-mock/types'
 import { expectSaga } from 'redux-saga-test-plan'
 import * as matchers from 'redux-saga-test-plan/matchers'
 import { call, delay, select } from 'redux-saga/effects'
@@ -18,11 +19,13 @@ import { MNEMONIC_AUTOCORRECT_TIMEOUT, importBackupPhraseSaga } from 'src/import
 import { navigate } from 'src/navigator/NavigationService'
 import { Screens } from 'src/navigator/Screens'
 import { goToNextOnboardingScreen, onboardingPropsSelector } from 'src/onboarding/steps'
-import { fetchTokenBalancesForAddress } from 'src/tokens/saga'
+import { fetchTokenBalancesForAddressWithRetry } from 'src/tokens/saga'
 import { assignAccountFromPrivateKey } from 'src/web3/saga'
 import { mockOnboardingProps } from 'test/values'
 
 jest.mock('src/onboarding/steps')
+
+const mockFetch = fetch as FetchMock
 
 const mockPhraseValid =
   'oil please secret math suffer mesh retreat prosper quit traffic special creek educate rate weasel wide swing crystal day swim frost oxygen course expire'
@@ -55,7 +58,7 @@ describe('Import wallet saga', () => {
     await expectSaga(importBackupPhraseSaga, importBackupPhrase(phrase, false))
       .provide([
         [
-          matchers.call.fn(fetchTokenBalancesForAddress),
+          matchers.call.fn(fetchTokenBalancesForAddressWithRetry),
           [{ tokenAddress: '0xabc', balance: '10' }],
         ],
         [matchers.call.fn(assignAccountFromPrivateKey), mockAccount],
@@ -96,7 +99,7 @@ describe('Import wallet saga', () => {
     await expectSaga(importBackupPhraseSaga, importBackupPhrase(phrase, false))
       .provide([
         [select(currentLanguageSelector), 'english'],
-        [call(fetchTokenBalancesForAddress, mockAccount), []],
+        [call(fetchTokenBalancesForAddressWithRetry, mockAccount), []],
         [delay(MNEMONIC_AUTOCORRECT_TIMEOUT), true],
       ])
       .put(showError(ErrorMessages.INVALID_BACKUP_PHRASE))
@@ -116,10 +119,10 @@ describe('Import wallet saga', () => {
           [select(currentLanguageSelector), 'english'],
           // Respond only to the true correct address with a positive balance.
           [
-            call(fetchTokenBalancesForAddress, walletAddress),
+            call(fetchTokenBalancesForAddressWithRetry, walletAddress),
             [{ tokenAddress: '0xabc', balance: '10' }],
           ],
-          [matchers.call.fn(fetchTokenBalancesForAddress), []],
+          [matchers.call.fn(fetchTokenBalancesForAddressWithRetry), []],
           [matchers.call.fn(assignAccountFromPrivateKey), walletAddress],
           [call(storeMnemonic, mockPhraseValid, walletAddress), true],
           [select(recoveringFromStoreWipeSelector), false],
@@ -136,7 +139,7 @@ describe('Import wallet saga', () => {
     await expectSaga(importBackupPhraseSaga, importBackupPhrase(mockPhraseInvalidWords, false))
       .provide([
         [select(currentLanguageSelector), 'english'],
-        [matchers.call.fn(fetchTokenBalancesForAddress), []],
+        [matchers.call.fn(fetchTokenBalancesForAddressWithRetry), []],
         [delay(MNEMONIC_AUTOCORRECT_TIMEOUT), true],
       ])
       .put(
@@ -152,7 +155,7 @@ describe('Import wallet saga', () => {
     await expectSaga(importBackupPhraseSaga, importBackupPhrase(mockPhraseValid, false))
       .provide([
         [select(currentLanguageSelector), 'english'],
-        [matchers.call.fn(fetchTokenBalancesForAddress), []],
+        [matchers.call.fn(fetchTokenBalancesForAddressWithRetry), []],
       ])
       .run()
 
@@ -160,6 +163,72 @@ describe('Import wallet saga', () => {
     expect(navigate).toHaveBeenCalledWith(Screens.ImportWallet, {
       clean: false,
       showZeroBalanceModal: true,
+    })
+  })
+  describe('balance check', () => {
+    let delays: number[] = []
+    // Skips the retry delays and records them
+    const provideDelay = ({ fn, args }: { fn: any; args: any[] }, next: any) => {
+      if (fn.name === 'delayP') {
+        delays.push(args[0])
+        return null
+      }
+      return next()
+    }
+
+    beforeEach(() => {
+      mockFetch.resetMocks()
+      delays = []
+    })
+
+    it('retries a network error and then imports the phrase', async () => {
+      mockFetch
+        .mockRejectOnce(new TypeError('Network request failed'))
+        .mockResponseOnce(JSON.stringify([{ tokenId: 'celo-mainnet:native', balance: '10' }]))
+
+      await expectSaga(importBackupPhraseSaga, importBackupPhrase(mockPhraseValid, false))
+        .provide([
+          [matchers.call.fn(assignAccountFromPrivateKey), mockAccount],
+          [call(storeMnemonic, mockPhraseValid, mockAccount), true],
+          [call(initializeAccountSaga), undefined],
+          [select(recoveringFromStoreWipeSelector), false],
+          [select(onboardingPropsSelector), mockOnboardingProps],
+          [matchers.call.fn(goToNextOnboardingScreen), undefined],
+          { call: provideDelay },
+        ])
+        .put(importBackupPhraseSuccess())
+        .not.put(showError(ErrorMessages.IMPORT_BACKUP_FAILED))
+        .run()
+
+      expect(mockFetch).toHaveBeenCalledTimes(2)
+      expect(delays).toEqual([1000])
+    })
+
+    it('fails the import after repeated network errors', async () => {
+      mockFetch.mockReject(new TypeError('Network request failed'))
+
+      await expectSaga(importBackupPhraseSaga, importBackupPhrase(mockPhraseValid, false))
+        .provide([[select(currentLanguageSelector), 'english'], { call: provideDelay }])
+        .put(showError(ErrorMessages.IMPORT_BACKUP_FAILED))
+        .put(importBackupPhraseFailure())
+        .not.put(importBackupPhraseSuccess())
+        .run()
+
+      expect(mockFetch).toHaveBeenCalledTimes(3)
+      expect(delays).toEqual([1000, 2000])
+    })
+
+    it('does not retry a client error', async () => {
+      mockFetch.mockResponse(JSON.stringify({ message: 'Bad request' }), { status: 400 })
+
+      await expectSaga(importBackupPhraseSaga, importBackupPhrase(mockPhraseValid, false))
+        .provide([[select(currentLanguageSelector), 'english'], { call: provideDelay }])
+        .put(showError(ErrorMessages.IMPORT_BACKUP_FAILED))
+        .put(importBackupPhraseFailure())
+        .run()
+
+      expect(mockFetch).toHaveBeenCalledTimes(1)
+      expect(delays).toEqual([])
     })
   })
 })

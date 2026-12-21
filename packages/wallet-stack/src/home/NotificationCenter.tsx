@@ -131,7 +131,12 @@ export default function Notifications({ navigation }: NotificationsProps) {
 
   const renderItem = ({ item, index }: { item: Notification; index: number }) => {
     return (
-      <View testID={`NotificationView/${item.id}`} key={item.id} style={styles.listItem}>
+      <View
+        testID={`NotificationView/${item.id}`}
+        key={item.id}
+        collapsable={false}
+        style={styles.listItem}
+      >
         {item.renderElement({ index })}
       </View>
     )

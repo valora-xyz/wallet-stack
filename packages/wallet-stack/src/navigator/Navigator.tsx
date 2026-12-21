@@ -7,6 +7,7 @@ import {
 import * as React from 'react'
 import { Platform } from 'react-native'
 import { ReduceMotion } from 'react-native-reanimated'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import AccountKeyEducation from 'src/account/AccountKeyEducation'
 import AccounSetupFailureScreen from 'src/account/AccountSetupFailureScreen'
 import GoldEducation from 'src/account/GoldEducation'
@@ -695,6 +696,12 @@ function nativeBottomSheets(BottomSheet: typeof RootStack) {
       <BottomSheet.Screen
         name={Screens.FiatExchangeCurrencyBottomSheet}
         component={FiatExchangeCurrencyBottomSheet}
+        // The token list always fills the sheet (it has filter chips), so use a fixed height. With
+        // dynamic sizing, the sheet could stop at a height from an early layout of the list on the
+        // New Architecture, and then the end of the list was below the screen.
+        // A percentage of the sheet container (the window below the top inset) always leaves a
+        // backdrop strip to tap. A fraction of the window height did not on Android 14 and lower.
+        options={{ enableDynamicSizing: false, snapPoints: ['90%'] }}
       />
       <BottomSheet.Screen name={Screens.DemoModeAuthBlock} component={DemoModeAuthBlock} />
     </>
@@ -722,6 +729,7 @@ function ModalStackScreen() {
 }
 
 function RootStackScreen() {
+  const insets = useSafeAreaInsets()
   const renderBackdrop = React.useCallback(
     (props: BottomSheetBackdropProps) => (
       <BottomSheetBackdrop
@@ -744,6 +752,8 @@ function RootStackScreen() {
         // take up the whole screen, it is no longer obvious that they are a bottom
         // sheet / how to navigate away
         maxDynamicContentSize: variables.height * 0.9,
+        // never cover the status bar or the notch
+        topInset: insets.top,
         // With the system reduce motion setting on (Android: "Remove animations"), the
         // sheet keeps its first height when the content grows while it opens. It then
         // never reports that it is open, so it also stays on screen after its route is

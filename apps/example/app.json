@@ -11,9 +11,6 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    // disable for now as it causes an Android build error with react-native-auth0
-    // See https://github.com/auth0/react-native-auth0/issues/879
-    "newArchEnabled": false,
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "xyz.wallet.example",
@@ -27,7 +24,6 @@
     "android": {
       // IMPORTANT: to avoid react-native-keychain issues when reinstalling the app
       "allowBackup": false,
-      "edgeToEdgeEnabled": true,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ff5050"
@@ -54,12 +50,23 @@
         "expo-build-properties",
         {
           "android": {
-            "targetSdkVersion": 35 // Use 35 as edgeToEdge support is required for SDK 35+
+            // Expo SDK 58 turns on R8 in release builds by default. Keep it off until the
+            // release build is tested for reflection issues with R8.
+            "enableMinifyInReleaseBuilds": false
           },
           "ios": {
             // Minimum iOS version we support
-            "deploymentTarget": "15.1",
-            "useFrameworks": "static"
+            "deploymentTarget": "16.4",
+            "useFrameworks": "static",
+            // With the precompiled React Native of SDK 55, the React Native Firebase pods
+            // must link statically, or their React headers fail as non-modular includes
+            "forceStaticLinking": [
+              "RNFBApp",
+              "RNFBAnalytics",
+              "RNFBAuth",
+              "RNFBDatabase",
+              "RNFBMessaging"
+            ]
           }
         }
       ],

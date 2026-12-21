@@ -1,13 +1,13 @@
 import { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import React, { useLayoutEffect } from 'react'
-import Animated, { useAnimatedStyle, useDerivedValue } from 'react-native-reanimated'
+import Animated, { SharedValue, useAnimatedStyle, useDerivedValue } from 'react-native-reanimated'
 import { HeaderTitleWithSubtitle } from 'src/navigator/Headers'
 import { StackParamList } from 'src/navigator/types'
 
 interface Props {
   title: string | React.ReactNode
   subtitle?: string | null
-  scrollPosition: Animated.SharedValue<number>
+  scrollPosition: SharedValue<number>
   navigation: NativeStackNavigationProp<StackParamList, keyof StackParamList>
   startFadeInPosition: number
   animationDistance: number

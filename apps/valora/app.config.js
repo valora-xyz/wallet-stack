@@ -5,6 +5,7 @@ const withCustomGradleProperties = require('./plugins/withCustomGradleProperties
 const withDesugaring = require('./plugins/withDesugaring')
 const withConditionalDetox = require('./plugins/withConditionalDetox')
 const withFmtConstevalFix = require('./plugins/withFmtConstevalFix')
+const withFirebaseAppConfigure = require('./plugins/withFirebaseAppConfigure')
 
 const APP_REGISTRY_NAME = 'Valora'
 
@@ -59,9 +60,6 @@ module.exports = () => {
       orientation: 'portrait',
       icon: './assets/icon/icon.png',
       userInterfaceStyle: 'light',
-      // disable for now as it causes an Android build error with react-native-auth0
-      // See https://github.com/auth0/react-native-auth0/issues/879
-      newArchEnabled: false,
       ios: {
         icon: './assets/icon/icon.png',
         splash: {
@@ -96,7 +94,6 @@ module.exports = () => {
         }),
       },
       android: {
-        edgeToEdgeEnabled: true,
         adaptiveIcon: {
           foregroundImage: './assets/icon/adaptive-foreground.png',
           backgroundImage: './assets/icon/adaptive-background.png',
@@ -154,12 +151,23 @@ module.exports = () => {
           'expo-build-properties',
           {
             android: {
-              targetSdkVersion: 35, // Use 35 as edgeToEdge support is required for SDK 35+
+              // Expo SDK 58 turns on R8 in release builds by default. Keep it off until the
+              // release build is tested for reflection issues with R8.
+              enableMinifyInReleaseBuilds: false,
             },
             ios: {
               // Minimum iOS version we support
-              deploymentTarget: '15.1',
+              deploymentTarget: '16.4',
               useFrameworks: 'static',
+              // With the precompiled React Native of SDK 55, the React Native Firebase pods
+              // must link statically, or their React headers fail as non-modular includes
+              forceStaticLinking: [
+                'RNFBApp',
+                'RNFBAnalytics',
+                'RNFBAuth',
+                'RNFBDatabase',
+                'RNFBMessaging',
+              ],
             },
           },
         ],
@@ -197,6 +205,7 @@ module.exports = () => {
         ],
         ...(firebaseEnabled
           ? [
+              withFirebaseAppConfigure,
               '@react-native-firebase/app',
               '@react-native-firebase/auth',
               '@react-native-firebase/messaging',

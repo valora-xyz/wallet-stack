@@ -20,14 +20,15 @@ mkdir -p "$(dirname "$bundle")" "$res" "$build/intermediates/sourcemaps/react/re
 
 entry=$(node -e "require('expo/scripts/resolveAppEntry')" "$root" android absolute | tail -n 1)
 cli=$(node --print "require.resolve('@expo/cli', { paths: [require.resolve('expo/package.json')] })")
-rn=$(dirname "$(node --print "require.resolve('react-native/package.json')")")
+# React Native 0.83 ships hermesc in the hermes-compiler package
+hermesc_dir=$(dirname "$(node --print "require.resolve('hermes-compiler/package.json', { paths: [require.resolve('react-native/package.json')] })")")
 node "$cli" export:embed --platform android --dev false --reset-cache \
   --entry-file "$entry" \
   --bundle-output "$bundle" \
   --assets-dest "$res" \
   --sourcemap-output "$build/intermediates/sourcemaps/react/release/index.android.bundle.packager.map" \
   --minify false --verbose
-"$rn/sdks/hermesc/linux64-bin/hermesc" -w -emit-binary -max-diagnostic-width=80 \
+"$hermesc_dir/hermesc/linux64-bin/hermesc" -w -emit-binary -max-diagnostic-width=80 \
   -out "$bundle.hbc" "$bundle" -O -output-source-map
 mv "$bundle.hbc" "$bundle"
 

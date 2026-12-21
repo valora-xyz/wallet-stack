@@ -465,7 +465,7 @@ function ExchangesSection({
   }
 
   return (
-    <View testID="Exchanges" style={styles.container}>
+    <View testID="Exchanges" collapsable={false} style={styles.container}>
       <Touchable onPress={goToExchangesScreen}>
         <View style={{ ...styles.expandableContainer, paddingVertical: 27 }}>
           <View style={styles.left}>

@@ -1,6 +1,6 @@
 import { BottomSheetModal, BottomSheetProps } from '@gorhom/bottom-sheet'
 import { Image } from 'expo-image'
-import React, { Dispatch, SetStateAction, useRef } from 'react'
+import React, { Dispatch, SetStateAction } from 'react'
 import { useTranslation } from 'react-i18next'
 import { StyleSheet, Text, View } from 'react-native'
 import { ScrollView } from 'react-native-gesture-handler'
@@ -47,7 +47,6 @@ function MultiSelectBottomSheet<T extends string>({
   mode = 'select-multiple',
 }: MultiSelectBottomSheetProps<T>) {
   const { t } = useTranslation()
-  const scrollViewRef = useRef<ScrollView>(null)
 
   const isEveryOptionSelected = options.length === selectedOptions.length
 
@@ -92,7 +91,6 @@ function MultiSelectBottomSheet<T extends string>({
       handleIndicatorStyle={{ width: 0 }}
     >
       <BottomSheetScrollView
-        forwardedRef={scrollViewRef}
         testId="MultiSelectBottomSheet"
         containerStyle={styles.bottomSheetScrollView}
       >

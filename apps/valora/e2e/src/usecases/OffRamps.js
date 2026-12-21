@@ -93,7 +93,8 @@ export default offRamps = () => {
     )
 
     it('Then Send To Address', async () => {
-      const randomAmount = `${(Math.random() * 10 ** -1).toFixed(3)}`
+      // Between 0.001 and 0.1: a zero amount keeps the Next button disabled
+      const randomAmount = `${(0.001 + Math.random() * 0.099).toFixed(3)}`
       await waitForElementById('CELOSymbol')
       await element(by.id(`CELOSymbol`)).tap()
 

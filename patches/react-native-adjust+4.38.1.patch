@@ -1,0 +1,13 @@
+diff --git a/node_modules/react-native-adjust/android/build.gradle b/node_modules/react-native-adjust/android/build.gradle
+index 0000000..1111111 100644
+--- a/node_modules/react-native-adjust/android/build.gradle
++++ b/node_modules/react-native-adjust/android/build.gradle
+@@ -20,7 +20,7 @@ android {
+     buildTypes {
+         release {
+             minifyEnabled false
+-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
++            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+         }
+     }
+ }

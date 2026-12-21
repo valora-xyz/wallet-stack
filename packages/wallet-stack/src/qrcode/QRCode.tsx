@@ -85,7 +85,7 @@ export default function QRCodeDisplay(props: Props) {
 
   return (
     <View style={styles.container}>
-      <View testID="QRCode" style={styles.qrContainer}>
+      <View testID="QRCode" collapsable={false} style={styles.qrContainer}>
         <StyledQRCode qrSvgRef={qrSvgRef} />
       </View>
 

@@ -177,7 +177,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.successSecondary,
   },
   imageError: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     justifyContent: 'center',
     alignItems: 'center',
   },

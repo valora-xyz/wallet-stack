@@ -1,6 +1,6 @@
 import { BottomSheetBackdrop, BottomSheetModal, BottomSheetProps } from '@gorhom/bottom-sheet'
 import { BottomSheetDefaultBackdropProps } from '@gorhom/bottom-sheet/lib/typescript/components/bottomSheetBackdrop/types'
-import React, { useCallback, useEffect } from 'react'
+import React, { useCallback, useImperativeHandle, useRef } from 'react'
 import { Keyboard } from 'react-native'
 import { useReducedMotion } from 'react-native-reanimated'
 import styles from 'src/styles/styles'
@@ -55,15 +55,35 @@ const BottomSheetBase = ({
     }
   }
 
-  useEffect(() => {
-    // Mount the modal on first render
-    forwardedRef.current?.present()
-  }, [])
+  // Present the modal only when it opens for the first time. A modal presented
+  // closed (index -1) before it was ever opened blocked all touches on the screen
+  // on Android 14 with Reanimated 4. After the first open it stays presented, so
+  // close and reopen work as before.
+  const modalRef = useRef<BottomSheetModal>(null)
+  const isPresentedRef = useRef(false)
+  useImperativeHandle(
+    forwardedRef,
+    () =>
+      new Proxy({} as BottomSheetModal, {
+        get(_target, prop: keyof BottomSheetModal) {
+          const modal = modalRef.current
+          if ((prop === 'snapToIndex' || prop === 'expand') && !isPresentedRef.current) {
+            return () => {
+              isPresentedRef.current = true
+              modal?.present()
+            }
+          }
+          const value = modal?.[prop]
+          return typeof value === 'function' ? value.bind(modal) : value
+        },
+      }),
+    []
+  )
 
   return (
     <BottomSheetModal
-      ref={forwardedRef}
-      index={-1}
+      ref={modalRef}
+      index={0}
       snapPoints={snapPoints}
       enableDynamicSizing={!snapPoints}
       enablePanDownToClose

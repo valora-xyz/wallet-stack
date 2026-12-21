@@ -8,10 +8,9 @@ import {
   TouchableWithoutFeedback,
   View,
 } from 'react-native'
-import { PanGestureHandler } from 'react-native-gesture-handler'
+import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Animated, {
   runOnJS,
-  useAnimatedGestureHandler,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
@@ -65,19 +64,20 @@ const ConfettiCelebration = ({
     opacity: progress.value,
   }))
 
-  const handleGesture = useAnimatedGestureHandler({
-    onStart: (_, ctx: { initialProgress: number }) => {
-      ctx.initialProgress = progress.value
-    },
-    onActive: (event, ctx) => {
+  const initialProgress = useSharedValue(0)
+  const panGesture = Gesture.Pan()
+    .onStart(() => {
+      initialProgress.value = progress.value
+    })
+    .onUpdate((event) => {
       if (event.translationY > 0 /* wrong direction */) {
         const dampedTranslation = Math.sqrt(Math.abs(event.translationY))
-        progress.value = ctx.initialProgress + dampedTranslation / slidingHeight
+        progress.value = initialProgress.value + dampedTranslation / slidingHeight
       } else {
-        progress.value = ctx.initialProgress + event.translationY / slidingHeight
+        progress.value = initialProgress.value + event.translationY / slidingHeight
       }
-    },
-    onEnd: (event) => {
+    })
+    .onEnd((event) => {
       const dismissThreshold = 0.33 * notificationHeight
       const translationY = Math.abs(event.translationY)
       if (onDismiss && translationY > dismissThreshold) {
@@ -85,8 +85,7 @@ const ConfettiCelebration = ({
       } else {
         progress.value = withSpring(1)
       }
-    },
-  })
+    })
 
   useShowOrHideAnimation(
     progress,
@@ -122,7 +121,7 @@ const ConfettiCelebration = ({
           onAnimationFinish={onAnimationFinish}
         />
       </Animated.View>
-      <PanGestureHandler onGestureEvent={handleGesture}>
+      <GestureDetector gesture={panGesture}>
         <Animated.View
           style={[styles.notificationContainer, positionStyle, animatedTransform]}
           onLayout={handleLayout}
@@ -132,20 +131,20 @@ const ConfettiCelebration = ({
             <Text style={styles.descriptionText}>{description}</Text>
           </View>
         </Animated.View>
-      </PanGestureHandler>
+      </GestureDetector>
     </>
   )
 }
 
 const styles = StyleSheet.create({
   modal: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
   backdrop: {
     backgroundColor: Colors.backgroundScrim,
   },
   confetti: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     pointerEvents: 'none',
   },
   notificationContainer: {

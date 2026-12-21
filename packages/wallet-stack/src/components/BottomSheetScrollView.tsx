@@ -1,18 +1,16 @@
 import { BottomSheetScrollView as GorhomBottomSheetScrollView } from '@gorhom/bottom-sheet'
 import React, { useState } from 'react'
 import { LayoutChangeEvent, StyleProp, StyleSheet, View, ViewStyle } from 'react-native'
-import { ScrollView } from 'react-native-gesture-handler'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Spacing } from 'src/styles/styles'
 
 interface Props {
   containerStyle?: StyleProp<ViewStyle>
   testId?: string
-  forwardedRef?: React.RefObject<ScrollView | null>
   children: React.ReactNode
 }
 
-function BottomSheetScrollView({ forwardedRef, containerStyle, testId, children }: Props) {
+function BottomSheetScrollView({ containerStyle, testId, children }: Props) {
   const [containerHeight, setContainerHeight] = useState(0)
   const [contentHeight, setContentHeight] = useState(0)
 
@@ -21,7 +19,6 @@ function BottomSheetScrollView({ forwardedRef, containerStyle, testId, children 
 
   return (
     <GorhomBottomSheetScrollView
-      ref={forwardedRef}
       scrollEnabled={scrollEnabled}
       onLayout={(event: LayoutChangeEvent) => {
         setContainerHeight(event.nativeEvent.layout.height)
