@@ -199,6 +199,10 @@ export class KeychainAccounts {
     }
   > = new Map()
 
+  clearLoadedAccounts() {
+    this.loadedAccounts.clear()
+  }
+
   async loadExistingAccounts(
     importMnemonicAccount?: ImportMnemonicAccount
   ): Promise<KeychainAccount[]> {

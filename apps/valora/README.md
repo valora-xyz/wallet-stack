@@ -26,8 +26,8 @@ EXPO_PUBLIC_DEV_PIN=<6_DIGIT_PIN>
 
 - Only runs in development builds (`__DEV__`) when no account is set up yet on the device.
 - Requires a valid 12- or 24-word BIP-39 mnemonic (e.g. generated via `cast wallet new-mnemonic --words 12`) and a valid 6-digit PIN (not a blocklisted PIN such as `000000`, `111111`, or `123456`).
-- Shows a toast and debug log when the account is loaded from `.env`.
-- If an account is already stored on the device, it is left untouched; if `EXPO_PUBLIC_DEV_MNEMONIC` derives a different address than the stored account, a warning toast and log are shown.
+- Shows an in-app message and a log line when the account is loaded from `.env`. The setup runs in wallet-stack (`experimental.devAccount` in `createApp()`), before the app renders.
+- If an account is already stored on the device, it is left untouched; if `EXPO_PUBLIC_DEV_MNEMONIC` derives a different address than the stored account, a warning message and log are shown.
 
 ## Repo Structure
 
