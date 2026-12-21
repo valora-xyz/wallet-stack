@@ -277,7 +277,7 @@ export default function FiatConnectTransferStatusScreen({ route, navigation }: P
     case SendingTransferStatus.Completed:
       navigation.setOptions({
         ...emptyHeader,
-        headerLeft: () => <View />,
+        headerLeft: () => null,
         headerTitle: t('fiatConnectStatusScreen.success.header') ?? undefined,
       })
     // intentionally falls thru since TxProcessing and Completed use the same component
