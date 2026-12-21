@@ -14,6 +14,15 @@ if (typeof window !== 'object') {
 // @ts-ignore
 global.fetch = require('jest-fetch-mock')
 
+// Reanimated 4 needs the native worklets module, which is not available in Jest
+jest.mock('react-native-worklets', () => require('react-native-worklets/lib/module/mock'))
+
+// Gesture handler 3 components throw outside a GestureHandlerRootView. The app renders one at the
+// root (App.tsx), so act as if each test component is inside it.
+jest.mock('react-native-gesture-handler/lib/module/GestureHandlerRootViewContext', () =>
+  require('react').createContext(true)
+)
+
 // Mock LayoutAnimation as it's done not automatically
 jest.mock('react-native/Libraries/LayoutAnimation/LayoutAnimation.js')
 

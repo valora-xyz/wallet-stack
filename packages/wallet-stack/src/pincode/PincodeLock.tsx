@@ -111,7 +111,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.backgroundSplash,
   },
   backgroundImage: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     resizeMode: 'stretch',
     width: undefined,
     height: undefined,

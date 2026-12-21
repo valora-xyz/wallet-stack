@@ -29,6 +29,11 @@ jobs:
     params:
       build_id: ${{ needs.build_android.outputs.build_id }}
       profile: mainnet
+    hooks:
+      # Submit jobs run with the worker's default Node, which the engines field rejects. The
+      # submission only reads the app config, so the Node version does not matter here.
+      before_install_node_modules:
+        - run: yarn config set ignore-engines true
 
   submit_ios:
     name: Submit iOS (mainnet)
@@ -37,3 +42,8 @@ jobs:
     params:
       build_id: ${{ needs.build_ios.outputs.build_id }}
       profile: mainnet
+    hooks:
+      # Submit jobs run with the worker's default Node, which the engines field rejects. The
+      # submission only reads the app config, so the Node version does not matter here.
+      before_install_node_modules:
+        - run: yarn config set ignore-engines true

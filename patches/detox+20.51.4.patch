@@ -1,0 +1,323 @@
+diff --git a/node_modules/detox/android/detox/src/full/java/com/wix/detox/reactnative/idlingresources/storage/AsyncStorageIdlingResource.kt b/node_modules/detox/android/detox/src/full/java/com/wix/detox/reactnative/idlingresources/storage/AsyncStorageIdlingResource.kt
+index 2b36ed6..5dd7287 100644
+--- a/node_modules/detox/android/detox/src/full/java/com/wix/detox/reactnative/idlingresources/storage/AsyncStorageIdlingResource.kt
++++ b/node_modules/detox/android/detox/src/full/java/com/wix/detox/reactnative/idlingresources/storage/AsyncStorageIdlingResource.kt
+@@ -23,17 +23,23 @@ class AsyncStorageIdlingResource @JvmOverloads constructor(
+     private var idleCheckTask: Runnable? = null
+     private val idleCheckTaskImpl = Runnable {
+         val module = getModuleReflected() ?: return@Runnable
+-        with(module.sexecutor) {
++        val idle = with(module.sexecutor) {
+             synchronized(executor()) {
+                 if (hasPendingTasks()) {
+                     executeTask(idleCheckTask!!)
++                    false
+                 } else {
+                     clearIdleCheckTask()
+-                    notifyIdle()
++                    true
+                 }
+             }
+         }
+-
++        // Notify outside the executor lock. The callback (StabilizedIdlingResource) takes its own
++        // lock, and Espresso's checkIdle takes the two locks in the reverse order, so notifying
++        // while holding the executor lock can deadlock the main thread.
++        if (idle) {
++            notifyIdle()
++        }
+     }
+ 
+     override fun getName(): String = javaClass.name
+diff --git a/node_modules/detox/ios-patches/jstimer-status-deadlock.diff b/node_modules/detox/ios-patches/jstimer-status-deadlock.diff
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/node_modules/detox/ios-patches/jstimer-status-deadlock.diff
+@@ -0,0 +1,49 @@
++diff --git a/DetoxSync/DetoxSync/DetoxSync/ReactNativeSupport/SyncResources/DTXJSTimerSyncResource.m b/DetoxSync/DetoxSync/DetoxSync/ReactNativeSupport/SyncResources/DTXJSTimerSyncResource.m
++index f8a34d9..55e03e1 100644
++--- a/DetoxSync/DetoxSync/DetoxSync/ReactNativeSupport/SyncResources/DTXJSTimerSyncResource.m
+++++ b/DetoxSync/DetoxSync/DetoxSync/ReactNativeSupport/SyncResources/DTXJSTimerSyncResource.m
++@@ -6,6 +6,7 @@
++ #import "DTXJSTimerSyncResource.h"
++ #import "DTXSyncManager-Private.h"
++ #import "NSString+SyncResource.h"
+++#import "DTXOrigDispatch.h"
++ 
++ @import ObjectiveC;
++ 
++@@ -81,6 +82,9 @@ - (void)setupTimerObservation {
++     }));
++ }
++ 
+++// The hops to the main queue below use the original dispatch_async. The tracked dispatch_async
+++// waits for the sync manager queue, and that queue can wait for this queue in jsonDescription
+++// during a status query: the two queues then deadlock and the app stops answering.
++ - (void)observeTimerWithInstance:(id)instance timerID:(NSNumber *)timerID duration:(NSTimeInterval)duration repeats:(BOOL)repeats {
++     dispatch_async(_queue, ^{
++         if (![_observedInstances containsObject:instance]) {
++@@ -101,7 +105,7 @@ - (void)observeTimerWithInstance:(id)instance timerID:(NSNumber *)timerID durati
++             [self scheduleCleanupForTimer:timerID];
++ 
++             @try {
++-                dispatch_async(dispatch_get_main_queue(), ^{
+++                __detox_sync_orig_dispatch_async(dispatch_get_main_queue(), ^{
++                     [self performUpdateBlock:^NSUInteger{
++                         return self->_pendingTimers.count;
++                     } eventIdentifier:_DTXStringReturningBlock([timerID stringValue])
++@@ -135,7 +139,7 @@ - (void)deleteTimer:(NSNumber *)timerID {
++             [self->_entryTimes removeObjectForKey:timerID];
++ 
++             @try {
++-                dispatch_async(dispatch_get_main_queue(), ^{
+++                __detox_sync_orig_dispatch_async(dispatch_get_main_queue(), ^{
++                     [self performUpdateBlock:^NSUInteger{
++                         return self->_pendingTimers.count;
++                     } eventIdentifier:_DTXStringReturningBlock([timerID stringValue])
++@@ -166,7 +170,7 @@ - (void)scheduleCleanupForTimer:(NSNumber *)timerID {
++             [self->_cleanupTimers removeObjectForKey:timerID];
++ 
++             @try {
++-                dispatch_async(dispatch_get_main_queue(), ^{
+++                __detox_sync_orig_dispatch_async(dispatch_get_main_queue(), ^{
++                     [self performUpdateBlock:^NSUInteger{
++                         return self->_pendingTimers.count;
++                     } eventIdentifier:_DTXStringReturningBlock([timerID stringValue])
+diff --git a/node_modules/detox/ios-patches/uiscene-payloads.diff b/node_modules/detox/ios-patches/uiscene-payloads.diff
+new file mode 100644
+index 0000000..b54360b
+--- /dev/null
++++ b/node_modules/detox/ios-patches/uiscene-payloads.diff
+@@ -0,0 +1,154 @@
++diff --git a/Detox/DetoxAppDelegateProxy.m b/Detox/DetoxAppDelegateProxy.m
++index a31fcf5..425dcef 100644
++--- a/Detox/DetoxAppDelegateProxy.m
+++++ b/Detox/DetoxAppDelegateProxy.m
++@@ -49,6 +49,73 @@ - (BOOL)_canBecomeKeyWindow
++ 
++ static DTXTouchVisualizerWindow* _touchVisualizerWindow;
++ 
+++// Payloads for apps that use the UIKit scene life cycle. UIKit sends URLs and user activities of a
+++// running app to the scene delegate, not to the app delegate, and starts React Native from the scene.
+++static NSDictionary* _preparedLaunchOptions;
+++
+++static UIScene* _dtx_sceneWithDelegateRespondingTo(SEL selector)
+++{
+++	for(UIScene* scene in UIApplication.sharedApplication.connectedScenes)
+++	{
+++		if([scene.delegate respondsToSelector:selector])
+++		{
+++			return scene;
+++		}
+++	}
+++	return nil;
+++}
+++
+++static BOOL _dtx_openURLInScene(NSURL* URL, NSDictionary* options)
+++{
+++	UIScene* scene = _dtx_sceneWithDelegateRespondingTo(@selector(scene:openURLContexts:));
+++	if(scene == nil)
+++	{
+++		return NO;
+++	}
+++
+++	@try
+++	{
+++		// UIOpenURLContext has no public initializer
+++		id sceneOptions = [NSClassFromString(@"UISceneOpenURLOptions") new];
+++		id sourceApplication = options[UIApplicationOpenURLOptionsSourceApplicationKey];
+++		if(sourceApplication)
+++		{
+++			[sceneOptions setValue:sourceApplication forKey:@"sourceApplication"];
+++		}
+++		id context = [NSClassFromString(@"UIOpenURLContext") new];
+++		[context setValue:URL forKey:@"URL"];
+++		[context setValue:sceneOptions forKey:@"options"];
+++		[(id<UISceneDelegate>)scene.delegate scene:scene openURLContexts:[NSSet setWithObject:context]];
+++		return YES;
+++	}
+++	@catch(NSException* exception)
+++	{
+++		dtx_log_error(@"Failed to open URL in scene: %@", exception);
+++		return NO;
+++	}
+++}
+++
+++// React Native reads the cold-start URL and user activity from the launch options of its factory.
+++// A scene-based app starts the factory from the scene delegate with the scene's connection options,
+++// which do not have the Detox launch payloads. Add them.
+++static void _dtx_addLaunchOptionsToReactNativeFactory(void)
+++{
+++	Class cls = NSClassFromString(@"RCTReactNativeFactory");
+++	SEL sel = NSSelectorFromString(@"startReactNativeWithModuleName:inWindow:initialProperties:launchOptions:");
+++	Method m = cls ? class_getInstanceMethod(cls, sel) : NULL;
+++	if(m == NULL)
+++	{
+++		return;
+++	}
+++
+++	void (*orig)(id, SEL, NSString*, UIWindow*, NSDictionary*, NSDictionary*) = (void*)method_getImplementation(m);
+++	method_setImplementation(m, imp_implementationWithBlock(^(id _self, NSString* moduleName, UIWindow* window, NSDictionary* initialProperties, NSDictionary* launchOptions) {
+++		NSMutableDictionary* merged = [_preparedLaunchOptions mutableCopy] ?: [NSMutableDictionary new];
+++		[merged addEntriesFromDictionary:launchOptions ?: @{}];
+++		orig(_self, sel, moduleName, window, initialProperties, merged);
+++	}));
+++}
+++
++ static BOOL _disableTouchIndicator;
++ 
++ static NSURL* _launchUserNotificationDataURL(void)
++@@ -100,7 +167,9 @@ - (void)__dtx_sendEvent:(UIEvent *)event
++ 
++ @end
++ 
++-@interface DetoxAppDelegateProxy () <UIApplicationDelegate, COSTouchVisualizerWindowDelegate> @end
+++@interface DetoxAppDelegateProxy () <UIApplicationDelegate, COSTouchVisualizerWindowDelegate>
+++- (void)_dispatchPendingPayloads;
+++@end
++ 
++ @implementation DetoxAppDelegateProxy
++ 
++@@ -113,6 +182,7 @@ + (void)_regenerateNewAppDelegateProxy
++ 	
++ 	_appDelegateProxy = [DetoxAppDelegateProxy new];
++ 	[NSNotificationCenter.defaultCenter addObserver:_appDelegateProxy selector:@selector(_applicationDidLaunchNotification:) name:UIApplicationDidFinishLaunchingNotification object:nil];
+++	[NSNotificationCenter.defaultCenter addObserver:_appDelegateProxy selector:@selector(_dispatchPendingPayloads) name:UIApplicationDidBecomeActiveNotification object:nil];
++ }
++ 
++ + (instancetype)sharedAppDelegateProxy
++@@ -275,6 +345,12 @@ - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(
++ {
++ 	launchOptions = [self _prepareLaunchOptions:launchOptions userNotificationDispatcher:_pendingLaunchUserNotificationDispatcher userActivityDispatcher:_pendingLaunchUserActivityDispatcher];
++ 	
+++	_preparedLaunchOptions = launchOptions;
+++	static dispatch_once_t onceToken;
+++	dispatch_once(&onceToken, ^{
+++		_dtx_addLaunchOptionsToReactNativeFactory();
+++	});
+++	
++ 	BOOL rv = YES;
++ 	if([_userAppDelegate respondsToSelector:_cmd])
++ 	{
++@@ -302,6 +378,11 @@ - (void)applicationDidBecomeActive:(UIApplication *)application
++ 		[_userAppDelegate applicationDidBecomeActive:application];
++ 	}
++ 	
+++	[self _dispatchPendingPayloads];
+++}
+++
+++- (void)_dispatchPendingPayloads
+++{
++ 	[_pendingOpenURLs enumerateObjectsUsingBlock:^(NSDictionary * _Nonnull obj, NSUInteger idx, BOOL * _Nonnull stop) {
++ 		[self _actualDispatchOpenURL:obj];
++ 	}];
++@@ -363,6 +444,11 @@ - (void)_dispatchUserNotificationFromDataURL:(NSURL*)userNotificationDataURL del
++ 
++ - (void)_actualDispatchOpenURL:(NSDictionary*)URLAndOptions
++ {
+++	if(_dtx_openURLInScene(URLAndOptions[@"URL"], URLAndOptions[@"options"]))
+++	{
+++		return;
+++	}
+++	
++ 	if([self respondsToSelector:@selector(application:openURL:options:)])
++ 	{
++ 		[self application:[UIApplication sharedApplication] openURL:URLAndOptions[@"URL"] options:URLAndOptions[@"options"]];
++diff --git a/Detox/Utilities/DetoxUserActivityDispatcher.swift b/Detox/Utilities/DetoxUserActivityDispatcher.swift
++index 5869ffc..ddb0147 100644
++--- a/Detox/Utilities/DetoxUserActivityDispatcher.swift
+++++ b/Detox/Utilities/DetoxUserActivityDispatcher.swift
++@@ -65,6 +65,15 @@ public class DetoxUserActivityDispatcher: NSObject {
++ 	public func dispatch(on appDelegate: UIApplicationDelegate) {
++ 		let userActivity = self.userActivity
++ 		
+++		// A scene-based app gets user activities in its scene delegate
+++		let selector = #selector(UISceneDelegate.scene(_:continue:))
+++		if let scene = UIApplication.shared.connectedScenes.first(where: { $0.delegate?.responds(to: selector) == true }),
+++		   let sceneDelegate = scene.delegate {
+++			_ = sceneDelegate.scene?(scene, willContinueUserActivityWithType: userActivity.activityType)
+++			_ = sceneDelegate.scene?(scene, continue: userActivity)
+++			return
+++		}
+++		
++ 		_ = appDelegate.application?(UIApplication.shared, willContinueUserActivityWithType: userActivity.activityType)
++ 		_ = appDelegate.application?(UIApplication.shared, continue: userActivity) { objects in }
++ 	}
+diff --git a/node_modules/detox/scripts/build_local_framework.ios.sh b/node_modules/detox/scripts/build_local_framework.ios.sh
+index 76658fb..65840ae 100755
+--- a/node_modules/detox/scripts/build_local_framework.ios.sh
++++ b/node_modules/detox/scripts/build_local_framework.ios.sh
+@@ -6,7 +6,8 @@ xcodebuild -version &>/dev/null || { echo "WARNING: Xcode is not installed on th
+ detoxRootPath="$(dirname "$(dirname "$0")")"
+ detoxVersion=`node -p "require('${detoxRootPath}/package.json').version"`
+ 
+-sha1=`(echo "${detoxVersion}" && xcodebuild -version) | shasum | awk '{print $1}' #"${2}"`
++# Source patches change the build, so they are part of the cache key (same as getBuildFolderName)
++sha1=`(echo "${detoxVersion}" && xcodebuild -version && cat "${detoxRootPath}"/ios-patches/*.diff 2>/dev/null) | shasum | awk '{print $1}' #"${2}"`
+ detoxFrameworkDirPath="$HOME/Library/Detox/ios/framework/${sha1}"
+ detoxFrameworkPath="${detoxFrameworkDirPath}/Detox.framework"
+ 
+@@ -16,6 +17,14 @@ function prepareAndBuildFramework () {
+     detoxSourcePath="${detoxRootPath}"/ios
+     echo "Dev mode, building from ${detoxSourcePath}"
+     buildFramework "${detoxSourcePath}"
++  elif ls "${detoxRootPath}"/ios-patches/*.diff &>/dev/null; then
++    detoxSourcePath="$(mktemp -d)"
++    echo "Building the patched Detox framework from source in ${detoxSourcePath}"
++    tar -xjf "${detoxRootPath}"/Detox-ios-src.tbz -C "${detoxSourcePath}"
++    for patchFile in "${detoxRootPath}"/ios-patches/*.diff; do
++      patch -p1 -d "${detoxSourcePath}" < "${patchFile}"
++    done
++    buildFramework "${detoxSourcePath}"
+   else
+     extractFramework
+   fi
+diff --git a/node_modules/detox/scripts/build_local_xcuitest.ios.sh b/node_modules/detox/scripts/build_local_xcuitest.ios.sh
+index 90740c9..842f4f9 100755
+--- a/node_modules/detox/scripts/build_local_xcuitest.ios.sh
++++ b/node_modules/detox/scripts/build_local_xcuitest.ios.sh
+@@ -6,7 +6,8 @@ xcodebuild -version &>/dev/null || { echo "WARNING: Xcode is not installed on th
+ detoxRootPath="$(dirname "$(dirname "$0")")"
+ detoxVersion=`node -p "require('${detoxRootPath}/package.json').version"`
+ 
+-sha1=`(echo "${detoxVersion}" && xcodebuild -version) | shasum | awk '{print $1}' #"${2}"`
++# Source patches change the build, so they are part of the cache key (same as getBuildFolderName)
++sha1=`(echo "${detoxVersion}" && xcodebuild -version && cat "${detoxRootPath}"/ios-patches/*.diff 2>/dev/null) | shasum | awk '{print $1}' #"${2}"`
+ detoxXctestRunnerDirPath="$HOME/Library/Detox/ios/xcuitest-runner/${sha1}"
+ 
+ function prepareAndBuildXctestRunner () {
+diff --git a/node_modules/detox/src/devices/common/drivers/ios/tools/AppleSimUtils.js b/node_modules/detox/src/devices/common/drivers/ios/tools/AppleSimUtils.js
+index e722f16..600ada4 100644
+--- a/node_modules/detox/src/devices/common/drivers/ios/tools/AppleSimUtils.js
++++ b/node_modules/detox/src/devices/common/drivers/ios/tools/AppleSimUtils.js
+@@ -252,7 +252,8 @@ class AppleSimUtils {
+     const frameworkPath = await environment.getFrameworkPath();
+     const effectiveArch = arch && (await this._isArchArgumentAccessible(udid)) ? arch : undefined;
+     const result = await this._launchMagically(frameworkPath, udid, bundleId, launchArgs, languageAndLocale, effectiveArch);
+-    await this._printLoggingHint(udid, bundleId);
++    // No _printLoggingHint here: its `simctl get_app_container` only builds a log line, and right
++    // after a launch it sometimes took over 80 s in CI, which held up the whole launch
+ 
+     return this._parseLaunchId(result);
+   }
+diff --git a/node_modules/detox/src/utils/environment.js b/node_modules/detox/src/utils/environment.js
+index 3fffe45..87d083b 100644
+--- a/node_modules/detox/src/utils/environment.js
++++ b/node_modules/detox/src/utils/environment.js
+@@ -189,7 +189,14 @@ const getBuildFolderName = _.once(async () => {
+   const detoxVersion = getDetoxVersion();
+   const xcodeVersion = await execAsync('xcodebuild -version');
+ 
+-  return crypto.createHash('sha1').update(`${detoxVersion}\n${xcodeVersion}\n`).digest('hex');
++  // Source patches change the build, so they are part of the cache key (same as the build scripts)
++  const patchesDir = path.join(__dirname, '../../ios-patches');
++  const patches = fs.existsSync(patchesDir)
++    ? fs.readdirSync(patchesDir).filter((f) => f.endsWith('.diff')).sort()
++      .map((f) => fs.readFileSync(path.join(patchesDir, f), 'utf8')).join('')
++    : '';
++
++  return crypto.createHash('sha1').update(`${detoxVersion}\n${xcodeVersion}\n${patches}`).digest('hex');
+ });
+ 
+ const getFrameworkDirPath = `${DETOX_LIBRARY_ROOT_PATH}/ios/framework`;

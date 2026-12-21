@@ -16,7 +16,7 @@ import {
 import { navigate } from 'src/navigator/NavigationService'
 import { Screens } from 'src/navigator/Screens'
 import { goToNextOnboardingScreen, onboardingPropsSelector } from 'src/onboarding/steps'
-import { FetchedTokenBalance, fetchTokenBalancesForAddress } from 'src/tokens/saga'
+import { FetchedTokenBalance, fetchTokenBalancesForAddressWithRetry } from 'src/tokens/saga'
 import Logger from 'src/utils/Logger'
 import {
   invalidMnemonicWords,
@@ -237,7 +237,10 @@ function* attemptBackupPhraseCorrection(mnemonic: string) {
  */
 export function* walletHasBalance(address: string) {
   Logger.debug(TAG + '@walletHasBalance', 'Checking account balance')
-  const tokenBalances: FetchedTokenBalance[] = yield* call(fetchTokenBalancesForAddress, address)
+  const tokenBalances: FetchedTokenBalance[] = yield* call(
+    fetchTokenBalancesForAddressWithRetry,
+    address
+  )
   return tokenBalances.filter((token) => token.balance !== '0').length > 0
 }
 

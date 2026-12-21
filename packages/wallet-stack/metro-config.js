@@ -1,5 +1,11 @@
 // Wraps a Metro config (Expo's or Sentry's) with wallet-stack customizations.
 function withWalletStackConfig(config) {
+  // Since SDK 56, Expo replaces the global fetch with expo/fetch, which does not use the
+  // React Native networking stack. Requests then lose the User-Agent that the wallet-stack
+  // config plugins set natively, and the dapp list and other backends filter by it.
+  // Keep the React Native fetch. Expo inlines this variable when it transforms the bundle.
+  process.env.EXPO_PUBLIC_USE_RN_FETCH ??= '1'
+
   config.transformer.getTransformOptions = async () => ({
     transform: {
       experimentalImportSupport: false,

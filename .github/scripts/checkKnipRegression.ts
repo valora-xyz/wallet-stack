@@ -57,9 +57,16 @@ if (process.env.GITHUB_EVENT_NAME === 'pull_request') {
   $.exec('git checkout HEAD^')
 
   // This ignores engine so it won't fail if the base branch is using a different node version
-  const baseKnipOutput = stripAnsi(
-    $.exec('yarn --ignore-engines knip --no-gitignore').stdout.trim()
-  )
+  const baseKnip = $.exec('yarn --ignore-engines knip --no-gitignore')
+  // Knip exits with 2 when it cannot run, e.g. when a base branch config file does not load
+  // with the dependencies of the PR branch. Then there is nothing to compare against.
+  if (baseKnip.code === 2) {
+    console.log(
+      'Knip could not run on the base branch with the PR dependencies. Skipping the check.'
+    )
+    process.exit(0)
+  }
+  const baseKnipOutput = stripAnsi(baseKnip.stdout.trim())
   const baseKnipResults = parseKnipOutput(baseKnipOutput)
 
   if (compareKnipResults(baseKnipResults, branchKnipResults)) {

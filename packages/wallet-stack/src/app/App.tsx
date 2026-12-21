@@ -37,8 +37,10 @@ Logger.debug('App/init', 'Current Language: ' + i18n.language)
 
 // Explicitly enable screens for react-native-screens
 enableScreens(true)
-// Prevent inactive screens from rerendering https://reactnavigation.org/docs/native-stack-navigator#freezeonblur
-enableFreeze(true)
+// Do not freeze inactive stack screens. With React 19, two or more frozen screens make React
+// retry their suspended boundaries in turn without end: each commit un-suspends the other's
+// retry lane, so the JS thread stays busy. The tab navigator still freezes its inactive tabs.
+enableFreeze(false)
 
 const ignoreWarnings = [
   'componentWillReceiveProps',
@@ -100,11 +102,7 @@ export class App extends React.Component<Props> {
                 appStartedMillis={this.props.appStartedMillis}
                 reactLoadTime={this.reactLoadTime}
               >
-                <StatusBar
-                  backgroundColor="transparent"
-                  barStyle={this.isDarkTheme ? 'light-content' : 'dark-content'}
-                  translucent
-                />
+                <StatusBar barStyle={this.isDarkTheme ? 'light-content' : 'dark-content'} />
                 <ErrorBoundary>
                   <GestureHandlerRootView style={{ flex: 1 }}>
                     <BottomSheetModalProvider>

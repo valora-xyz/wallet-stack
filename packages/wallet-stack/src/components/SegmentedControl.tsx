@@ -67,7 +67,7 @@ export default function SegmentedControl({ values, selectedIndex = 0, onChange }
       )}
       <MaskedView
         pointerEvents="none"
-        style={StyleSheet.absoluteFillObject}
+        style={StyleSheet.absoluteFill}
         maskElement={
           <View style={styles.maskedContainer}>
             {values.map((value, index) => {
@@ -83,7 +83,7 @@ export default function SegmentedControl({ values, selectedIndex = 0, onChange }
         }
       >
         {/* Shows behind the mask, i.e. inside the text */}
-        <Animated.View style={{ ...StyleSheet.absoluteFillObject, backgroundColor: color }} />
+        <Animated.View style={{ ...StyleSheet.absoluteFill, backgroundColor: color }} />
         {selectedIndex != null && !!segmentWidth && (
           <Animated.View
             style={[

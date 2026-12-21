@@ -277,7 +277,7 @@ function TokenBottomSheet({
     // it's here for testing purposes with the testID
     // wrapping both the FlatList and the sticky header
     // TODO: check if we can remove this wrapper view now that dynamic sizing seems more robust
-    <View style={styles.container} testID="TokenBottomSheet">
+    <View style={styles.container} testID="TokenBottomSheet" collapsable={false}>
       <BottomSheetFlatList
         ref={tokenListRef}
         data={tokenList}

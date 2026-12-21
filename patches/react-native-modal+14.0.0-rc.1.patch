@@ -1,0 +1,50 @@
+diff --git a/node_modules/react-native-modal/dist/modal.js b/node_modules/react-native-modal/dist/modal.js
+--- a/node_modules/react-native-modal/dist/modal.js
++++ b/node_modules/react-native-modal/dist/modal.js
+@@ -1,5 +1,5 @@
+ import * as React from 'react';
+-import { Animated, DeviceEventEmitter, Dimensions, InteractionManager, KeyboardAvoidingView, Modal, PanResponder, Platform, TouchableWithoutFeedback, View, } from 'react-native';
++import { Animated, DeviceEventEmitter, Dimensions, KeyboardAvoidingView, Modal, PanResponder, Platform, TouchableWithoutFeedback, View, } from 'react-native';
+ import * as animatable from 'react-native-animatable';
+ import { buildAnimations, initializeAnimations, reversePercentage, } from './utils';
+ import styles from './modal.style';
+@@ -116,7 +116,6 @@
+             this.didUpdateDimensionsEmitter.remove();
+         }
+         if (this.interactionHandle) {
+-            InteractionManager.clearInteractionHandle(this.interactionHandle);
+             this.interactionHandle = null;
+         }
+     }
+@@ -394,14 +393,13 @@
+         if (this.contentRef) {
+             this.props.onModalWillShow && this.props.onModalWillShow();
+             if (this.interactionHandle == null) {
+-                this.interactionHandle = InteractionManager.createInteractionHandle();
++                this.interactionHandle = 1; // InteractionManager was removed in React Native 0.87
+             }
+             this.contentRef
+                 .animate(this.animationIn, this.props.animationInTiming)
+                 .then(() => {
+                 this.isTransitioning = false;
+                 if (this.interactionHandle) {
+-                    InteractionManager.clearInteractionHandle(this.interactionHandle);
+                     this.interactionHandle = null;
+                 }
+                 if (!this.props.isVisible) {
+@@ -440,14 +438,13 @@
+         if (this.contentRef) {
+             this.props.onModalWillHide && this.props.onModalWillHide();
+             if (this.interactionHandle == null) {
+-                this.interactionHandle = InteractionManager.createInteractionHandle();
++                this.interactionHandle = 1; // InteractionManager was removed in React Native 0.87
+             }
+             this.contentRef
+                 .animate(animationOut, this.props.animationOutTiming)
+                 .then(() => {
+                 this.isTransitioning = false;
+                 if (this.interactionHandle) {
+-                    InteractionManager.clearInteractionHandle(this.interactionHandle);
+                     this.interactionHandle = null;
+                 }
+                 if (this.props.isVisible) {

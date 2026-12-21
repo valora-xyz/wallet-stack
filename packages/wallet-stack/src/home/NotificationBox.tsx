@@ -330,6 +330,7 @@ function NotificationBox({ showOnlyHomeScreenNotifications }: Props) {
           <View
             testID={`NotificationView/${notification.id}`}
             key={notification.id}
+            collapsable={false}
             style={styles.notificationContainer}
           >
             {notification.renderElement()}

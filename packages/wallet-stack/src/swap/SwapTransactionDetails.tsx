@@ -263,7 +263,7 @@ const styles = StyleSheet.create({
     marginRight: Spacing.Tiny4,
   },
   loaderContainer: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
   loader: {
     height: '100%',

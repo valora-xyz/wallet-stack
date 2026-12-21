@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import Animated, { runOnJS, withTiming } from 'react-native-reanimated'
+import { runOnJS, SharedValue, withTiming } from 'react-native-reanimated'
 
 const SHOW_DURATION = 200
 const HIDE_DURATION = 150
@@ -11,7 +11,7 @@ const HIDE_DURATION = 150
  * called after the hiding animation finishes.
  */
 export function useShowOrHideAnimation(
-  progress: Animated.SharedValue<number>,
+  progress: SharedValue<number>,
   showing: boolean,
   onShow: () => void,
   onHide: () => void

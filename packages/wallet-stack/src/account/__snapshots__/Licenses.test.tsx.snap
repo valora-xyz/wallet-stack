@@ -10,7 +10,6 @@ exports[`Licenses renders correctly 1`] = `
   }
 >
   <View
-    decelerationRate="normal"
     onError={[Function]}
     originWhitelist={
       [

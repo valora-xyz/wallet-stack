@@ -49,13 +49,6 @@ module.exports = {
         type: 'iPhone SE (3rd generation)',
       },
     },
-    'simulator.15.5': {
-      type: 'ios.simulator',
-      device: {
-        type: 'iPhone SE (3rd generation)',
-        os: 'iOS 15.5',
-      },
-    },
     'simulator.17.2': {
       type: 'ios.simulator',
       device: {
@@ -68,6 +61,13 @@ module.exports = {
       device: {
         type: 'iPhone SE (3rd generation)',
         os: 'iOS 18.5',
+      },
+    },
+    'simulator.26.4': {
+      type: 'ios.simulator',
+      device: {
+        type: 'iPhone SE (3rd generation)',
+        os: 'iOS 26.4',
       },
     },
     emulator: {
@@ -87,16 +87,16 @@ module.exports = {
       device: 'simulator',
       app: 'ios.release',
     },
-    'ios.release.15.5': {
-      device: 'simulator.15.5',
-      app: 'ios.release',
-    },
     'ios.release.17.2': {
       device: 'simulator.17.2',
       app: 'ios.release',
     },
     'ios.release.18.5': {
       device: 'simulator.18.5',
+      app: 'ios.release',
+    },
+    'ios.release.26.4': {
+      device: 'simulator.26.4',
       app: 'ios.release',
     },
     'android.debug': {

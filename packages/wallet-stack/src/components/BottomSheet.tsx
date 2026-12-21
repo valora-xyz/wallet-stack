@@ -1,7 +1,6 @@
 import { BottomSheetModal } from '@gorhom/bottom-sheet'
-import React, { useRef } from 'react'
+import React from 'react'
 import { StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native'
-import { ScrollView } from 'react-native-gesture-handler'
 import BottomSheetBase from 'src/components/BottomSheetBase'
 import BottomSheetScrollView from 'src/components/BottomSheetScrollView'
 import { typeScale } from 'src/styles/fonts'
@@ -37,7 +36,6 @@ const BottomSheet = ({
   stickyHeaderComponent,
   testId,
 }: Props) => {
-  const scrollViewRef = useRef<ScrollView>(null)
   const hasStickyHeader = stickyTitle || stickyHeaderComponent
 
   return (
@@ -54,7 +52,6 @@ const BottomSheet = ({
         </View>
       )}
       <BottomSheetScrollView
-        forwardedRef={scrollViewRef}
         containerStyle={hasStickyHeader ? { paddingTop: 0 } : undefined}
         testId={testId}
       >

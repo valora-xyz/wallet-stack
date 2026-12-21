@@ -69,7 +69,7 @@ const PermissionDeniedView = () => {
   }
 
   return (
-    <View style={[StyleSheet.absoluteFillObject, styles.permissionContainer]}>
+    <View style={[StyleSheet.absoluteFill, styles.permissionContainer]}>
       <View style={styles.permissionsDeniedView}>
         <Text style={styles.permissionText} testID="CameraPermissionDeniedText">
           {t('cameraNotAuthorizedDescription')}
@@ -136,7 +136,7 @@ export default function QRScanner({ onQRCodeDetected }: QRScannerProps) {
   }
 
   const cameraScanInfo = (
-    <Text testID="CameraScanInfo" style={[styles.infoText, { marginBottom: inset.bottom }]}>
+    <Text testID="CameraScanInfo" style={styles.infoText}>
       {t('cameraScanInfo')}
     </Text>
   )
@@ -146,7 +146,7 @@ export default function QRScanner({ onQRCodeDetected }: QRScannerProps) {
       <CameraView
         onBarcodeScanned={onQRCodeDetected}
         barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-        style={StyleSheet.absoluteFillObject}
+        style={StyleSheet.absoluteFill}
         facing="back"
         mute={true} // Needs to be set otherwise microphone permission is requested
         responsiveOrientationWhenOrientationLocked
@@ -154,7 +154,8 @@ export default function QRScanner({ onQRCodeDetected }: QRScannerProps) {
       />
       <SeeThroughOverlay />
 
-      <View>
+      {/* Positions the info text, so the emulator button gets the size of the text */}
+      <View style={[styles.infoContainer, { bottom: Spacing.Large32 + inset.bottom }]}>
         {isEmulator ? (
           <TouchableOpacity testID="ManualInputButton" onPress={openModal}>
             {cameraScanInfo}
@@ -188,11 +189,12 @@ export default function QRScanner({ onQRCodeDetected }: QRScannerProps) {
 }
 
 const styles = StyleSheet.create({
-  infoText: {
+  infoContainer: {
     position: 'absolute',
     left: 9,
     right: 9,
-    bottom: 32,
+  },
+  infoText: {
     ...typeScale.labelSemiBoldSmall,
     lineHeight: undefined,
     color: colors.qrTabBarSecondary,
