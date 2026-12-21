@@ -37,9 +37,9 @@ Logger.debug('App/init', 'Current Language: ' + i18n.language)
 
 // Explicitly enable screens for react-native-screens
 enableScreens(true)
-// Do not freeze inactive stack screens. With React 19.2 on the New Architecture, a frozen
-// screen below a screen that sets header options kept React committing in a loop, which used
-// most of the JS thread. The tab navigator still freezes its inactive tabs (freezeOnBlur).
+// Do not freeze inactive stack screens. With React 19, two or more frozen screens make React
+// retry their suspended boundaries in turn without end: each commit un-suspends the other's
+// retry lane, so the JS thread stays busy. The tab navigator still freezes its inactive tabs.
 enableFreeze(false)
 
 const ignoreWarnings = [
