@@ -1,4 +1,4 @@
-import { WALLET_12_WORDS_ADDRESS, WALLET_ADDRESS } from '../utils/consts'
+import { WALLET_12_WORDS_ADDRESS, WALLET_SINGLE_VERIFIED_ADDRESS } from '../utils/consts'
 import { launchApp } from '../utils/retries'
 import { enterPinUi, scrollIntoView, scrollUntilVisible, waitForElementById } from '../utils/utils'
 
@@ -7,10 +7,13 @@ export default RestoreAccountOnboarding = () => {
     await launchApp({ delete: true })
   })
 
+  // The 24 word wallet is not the main e2e wallet: many specs in other jobs restore the main wallet
+  // at the same time. The verified phone number lookup allows 10 requests per minute for each
+  // address, so the restore of the main wallet got a 429 and showed phone verification, not Home.
   it.each`
-    wordCount | phrase                                      | walletAddress              | walletFunded | verifiedPhoneNumber
-    ${'12'}   | ${process.env.E2E_WALLET_12_WORDS_MNEMONIC} | ${WALLET_12_WORDS_ADDRESS} | ${false}     | ${false}
-    ${'24'}   | ${process.env.E2E_WALLET_MNEMONIC}          | ${WALLET_ADDRESS}          | ${true}      | ${true}
+    wordCount | phrase                                             | walletAddress                     | walletFunded | verifiedPhoneNumber
+    ${'12'}   | ${process.env.E2E_WALLET_12_WORDS_MNEMONIC}        | ${WALLET_12_WORDS_ADDRESS}        | ${false}     | ${false}
+    ${'24'}   | ${process.env.E2E_WALLET_SINGLE_VERIFIED_MNEMONIC} | ${WALLET_SINGLE_VERIFIED_ADDRESS} | ${true}      | ${true}
   `(
     'restores an existing wallet using a $wordCount word recovery phrase',
     async ({ phrase, walletAddress, walletFunded, verifiedPhoneNumber }) => {

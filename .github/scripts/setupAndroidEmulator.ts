@@ -47,17 +47,29 @@ function waitUntil(
   }
 }
 
-// The SDK download sometimes breaks off ("Error on ZipFile unknown archive"); try again
+// The SDK download sometimes breaks off, then sdkmanager fails to unzip the partial archive
+// ("Error on ZipFile unknown archive"). sdkmanager keeps partial downloads in
+// .downloadIntermediates to resume them and unzips in .temp, so a plain retry can use the broken
+// file again. Delete both before the next attempt, so it downloads the archive from the start.
+// spawnSync and not $.exec: with $.config.fatal, $.exec throws on the first failure.
 function sdkmanagerWithRetry(packageName: string, attempts = 3) {
+  const sdkRoot = process.env.ANDROID_HOME ?? process.env.ANDROID_SDK_ROOT
   for (let attempt = 1; ; attempt++) {
-    const result = $.exec(`sdkmanager "${packageName}"`, { fatal: false })
-    if (result.code === 0 && !result.stderr.includes('An error occurred')) {
+    const result = spawnSync('sdkmanager', [packageName], {
+      stdio: ['ignore', 'inherit', 'pipe'],
+      encoding: 'utf8',
+    })
+    process.stderr.write(result.stderr ?? '')
+    if (result.status === 0 && !result.stderr.includes('An error occurred')) {
       return
     }
     if (attempt >= attempts) {
       throw new Error(`sdkmanager failed ${attempts} times for ${packageName}`)
     }
-    $.echo(`sdkmanager failed (attempt ${attempt} of ${attempts}), trying again`)
+    $.echo(`sdkmanager failed (attempt ${attempt} of ${attempts}), deleting its partial downloads`)
+    if (sdkRoot) {
+      $.rm('-rf', `${sdkRoot}/.downloadIntermediates`, `${sdkRoot}/.temp`)
+    }
     spawnSync('sleep', ['10'])
   }
 }
