@@ -144,6 +144,16 @@ export class PincodeSet extends React.Component<Props, State> {
     }
   }
 
+  // Dev builds only: the debug skip button must still set a PIN, otherwise
+  // account creation fails with "Pin has never been set"
+  onDevSkip = () => {
+    if (__DEV__ && !this.isChangingPin()) {
+      this.props.setPincodeSuccess(PincodeType.CustomPin)
+      setCachedPin(DEFAULT_CACHE_ACCOUNT, '112233')
+    }
+    this.navigateToNextScreen()
+  }
+
   onChangePin1 = (pin1: string) => {
     this.setState({ pin1, errorText: null })
   }
@@ -219,7 +229,7 @@ export class PincodeSet extends React.Component<Props, State> {
 
     return (
       <SafeAreaView style={changingPin ? styles.changePinContainer : styles.container}>
-        <DevSkipButton onSkip={this.navigateToNextScreen} />
+        <DevSkipButton onSkip={this.onDevSkip} />
         {isVerifying ? (
           <Pincode
             title={changingPin ? undefined : t('pincodeSet.onboardingConfirm')}

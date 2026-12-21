@@ -1,6 +1,5 @@
 import * as React from 'react'
-import { StyleSheet, Text, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { connect } from 'react-redux'
 import { devModeTriggerClicked } from 'src/account/actions'
 import { devModeSelector } from 'src/account/selectors'
@@ -8,6 +7,7 @@ import { navigate } from 'src/navigator/NavigationService'
 import { StackParamList } from 'src/navigator/types'
 import { RootState } from 'src/redux/reducers'
 import colors from 'src/styles/colors'
+import { typeScale } from 'src/styles/fonts'
 
 interface StateProps {
   devModeActive: boolean
@@ -49,54 +49,66 @@ class DevSkipButton extends React.Component<Props> {
     this.props.devModeTriggerClicked()
   }
 
+  // Always rendered below the nav header (which swallows touches on Android).
+  // In dev builds the buttons are coloured and labelled; in release builds they
+  // are transparent so the trigger stays hidden.
   render() {
+    const { devModeActive, nextScreen } = this.props
+    const colorless = !__DEV__ && styles.colorless
+    const textColorless = !__DEV__ && styles.textColorless
     return (
-      <SafeAreaView style={styles.devButtonContainer}>
-        {this.props.devModeActive && (
-          <View style={styles.devButtonContent}>
-            <TouchableOpacity
-              style={[styles.devButton, styles.skipButton]}
-              onPress={this.skip}
-              testID={this.props.nextScreen ? `ButtonSkipTo${this.props.nextScreen}` : 'ButtonSkip'}
-            />
-          </View>
+      <View style={styles.container}>
+        {devModeActive ? (
+          <TouchableOpacity
+            style={[styles.button, styles.skipButton, colorless]}
+            onPress={this.skip}
+            testID={nextScreen ? `ButtonSkipTo${nextScreen}` : 'ButtonSkip'}
+          >
+            <Text style={[styles.text, textColorless]}>{'Skip\n(dev only)'}</Text>
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity
+            style={[styles.button, styles.triggerButton, colorless]}
+            onPress={this.devTriggerClicked}
+            testID="DevModeTrigger"
+          >
+            <Text style={[styles.text, textColorless]}>{'Debug\n(dev only)'}</Text>
+          </TouchableOpacity>
         )}
-        {!this.props.devModeActive && (
-          <TouchableWithoutFeedback style={styles.hiddenButton} onPress={this.devTriggerClicked}>
-            <Text>{'   '}</Text>
-          </TouchableWithoutFeedback>
-        )}
-      </SafeAreaView>
+      </View>
     )
   }
 }
 
 const styles = StyleSheet.create({
-  devButtonContainer: {
+  container: {
     position: 'absolute',
-    top: 10,
+    top: 120,
     right: 10,
-    width: 60,
-    height: 35,
     zIndex: 100,
   },
-  devButtonContent: {
-    flex: 1,
-    display: 'flex',
-    flexDirection: 'row',
+  button: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 4,
     alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-
-  devButton: {
-    width: 25,
-    height: 25,
   },
   skipButton: {
     backgroundColor: colors.errorPrimary,
   },
-  hiddenButton: {
-    flex: 1,
+  triggerButton: {
+    backgroundColor: colors.warningPrimary,
+  },
+  colorless: {
+    backgroundColor: 'transparent',
+  },
+  text: {
+    ...typeScale.labelXXSmall,
+    color: 'white',
+    textAlign: 'center',
+  },
+  textColorless: {
+    color: 'transparent',
   },
 })
 
