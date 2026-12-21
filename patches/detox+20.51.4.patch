@@ -29,6 +29,61 @@ index 2b36ed6..5dd7287 100644
      }
  
      override fun getName(): String = javaClass.name
+diff --git a/node_modules/detox/ios-patches/jstimer-status-deadlock.diff b/node_modules/detox/ios-patches/jstimer-status-deadlock.diff
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/node_modules/detox/ios-patches/jstimer-status-deadlock.diff
+@@ -0,0 +1,49 @@
++diff --git a/DetoxSync/DetoxSync/DetoxSync/ReactNativeSupport/SyncResources/DTXJSTimerSyncResource.m b/DetoxSync/DetoxSync/DetoxSync/ReactNativeSupport/SyncResources/DTXJSTimerSyncResource.m
++index f8a34d9..55e03e1 100644
++--- a/DetoxSync/DetoxSync/DetoxSync/ReactNativeSupport/SyncResources/DTXJSTimerSyncResource.m
+++++ b/DetoxSync/DetoxSync/DetoxSync/ReactNativeSupport/SyncResources/DTXJSTimerSyncResource.m
++@@ -6,6 +6,7 @@
++ #import "DTXJSTimerSyncResource.h"
++ #import "DTXSyncManager-Private.h"
++ #import "NSString+SyncResource.h"
+++#import "DTXOrigDispatch.h"
++ 
++ @import ObjectiveC;
++ 
++@@ -81,6 +82,9 @@ - (void)setupTimerObservation {
++     }));
++ }
++ 
+++// The hops to the main queue below use the original dispatch_async. The tracked dispatch_async
+++// waits for the sync manager queue, and that queue can wait for this queue in jsonDescription
+++// during a status query: the two queues then deadlock and the app stops answering.
++ - (void)observeTimerWithInstance:(id)instance timerID:(NSNumber *)timerID duration:(NSTimeInterval)duration repeats:(BOOL)repeats {
++     dispatch_async(_queue, ^{
++         if (![_observedInstances containsObject:instance]) {
++@@ -101,7 +105,7 @@ - (void)observeTimerWithInstance:(id)instance timerID:(NSNumber *)timerID durati
++             [self scheduleCleanupForTimer:timerID];
++ 
++             @try {
++-                dispatch_async(dispatch_get_main_queue(), ^{
+++                __detox_sync_orig_dispatch_async(dispatch_get_main_queue(), ^{
++                     [self performUpdateBlock:^NSUInteger{
++                         return self->_pendingTimers.count;
++                     } eventIdentifier:_DTXStringReturningBlock([timerID stringValue])
++@@ -135,7 +139,7 @@ - (void)deleteTimer:(NSNumber *)timerID {
++             [self->_entryTimes removeObjectForKey:timerID];
++ 
++             @try {
++-                dispatch_async(dispatch_get_main_queue(), ^{
+++                __detox_sync_orig_dispatch_async(dispatch_get_main_queue(), ^{
++                     [self performUpdateBlock:^NSUInteger{
++                         return self->_pendingTimers.count;
++                     } eventIdentifier:_DTXStringReturningBlock([timerID stringValue])
++@@ -166,7 +170,7 @@ - (void)scheduleCleanupForTimer:(NSNumber *)timerID {
++             [self->_cleanupTimers removeObjectForKey:timerID];
++ 
++             @try {
++-                dispatch_async(dispatch_get_main_queue(), ^{
+++                __detox_sync_orig_dispatch_async(dispatch_get_main_queue(), ^{
++                     [self performUpdateBlock:^NSUInteger{
++                         return self->_pendingTimers.count;
++                     } eventIdentifier:_DTXStringReturningBlock([timerID stringValue])
 diff --git a/node_modules/detox/ios-patches/uiscene-payloads.diff b/node_modules/detox/ios-patches/uiscene-payloads.diff
 new file mode 100644
 index 0000000..b54360b

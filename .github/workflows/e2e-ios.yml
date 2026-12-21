@@ -249,9 +249,11 @@ jobs:
       - uses: ./.github/actions/yarn-install
       - name: Build Detox framework cache
         # The Detox postinstall script builds it, but it does not run when node_modules comes from the cache.
-        # patches/detox+*.patch makes this build Detox from source with ios-patches/uiscene-payloads.diff:
-        # Detox does not deliver URLs and user activities to apps with the UIKit scene life cycle.
-        # Remove that patch when Detox delivers these payloads to scene-based apps.
+        # patches/detox+*.patch makes this build Detox from source with the ios-patches/*.diff files:
+        # - uiscene-payloads.diff: Detox does not deliver URLs and user activities to apps with the
+        #   UIKit scene life cycle. Remove it when Detox delivers these payloads to scene-based apps.
+        # - jstimer-status-deadlock.diff: a status query of --debug-synchronization can deadlock the
+        #   DetoxSync JS timer resource. Remove it when DetoxSync fixes the deadlock.
         run: yarn detox build-framework-cache --detox
         working-directory: apps/valora
       - name: Wait for the app build
