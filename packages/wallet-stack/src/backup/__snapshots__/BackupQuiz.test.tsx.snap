@@ -19,27 +19,17 @@ exports[`BackupQuiz renders correctly 1`] = `
     }
   }
 >
-  <RNCSafeAreaView
-    edges={
-      {
-        "bottom": "additive",
-        "left": "additive",
-        "right": "additive",
-        "top": "additive",
-      }
-    }
+  <View
     style={
       {
-        "height": 35,
         "position": "absolute",
         "right": 10,
-        "top": 10,
-        "width": 60,
+        "top": 120,
         "zIndex": 100,
       }
     }
   >
-    <Text
+    <View
       accessibilityState={
         {
           "busy": undefined,
@@ -47,6 +37,14 @@ exports[`BackupQuiz renders correctly 1`] = `
           "disabled": undefined,
           "expanded": undefined,
           "selected": undefined,
+        }
+      }
+      accessibilityValue={
+        {
+          "max": undefined,
+          "min": undefined,
+          "now": undefined,
+          "text": undefined,
         }
       }
       accessible={true}
@@ -58,10 +56,47 @@ exports[`BackupQuiz renders correctly 1`] = `
       onResponderTerminate={[Function]}
       onResponderTerminationRequest={[Function]}
       onStartShouldSetResponder={[Function]}
+      style={
+        [
+          [
+            {
+              "alignItems": "center",
+              "borderRadius": 4,
+              "paddingHorizontal": 8,
+              "paddingVertical": 4,
+            },
+            {
+              "backgroundColor": "#9C6E00",
+            },
+            false,
+          ],
+          {
+            "opacity": 1,
+          },
+        ]
+      }
+      testID="DevModeTrigger"
     >
-         
-    </Text>
-  </RNCSafeAreaView>
+      <Text
+        style={
+          [
+            {
+              "color": "white",
+              "fontFamily": "Inter-Medium",
+              "fontSize": 10,
+              "letterSpacing": 0.2,
+              "lineHeight": 12,
+              "textAlign": "center",
+            },
+            false,
+          ]
+        }
+      >
+        Debug
+(dev only)
+      </Text>
+    </View>
+  </View>
   <RCTScrollView
     contentContainerStyle={
       {
