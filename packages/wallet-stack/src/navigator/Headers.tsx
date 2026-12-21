@@ -65,6 +65,9 @@ export const nuxNavigationOptions: NativeStackNavigationOptions = {
   headerStyle: {
     backgroundColor: 'transparent',
   },
+  // Hide the Liquid Glass capsules around header buttons on iOS 26+
+  headerLeftBackgroundVisible: false,
+  headerRightBackgroundVisible: false,
 }
 
 export const nuxNavigationOptionsOnboarding: NativeStackNavigationOptions = {
@@ -89,6 +92,9 @@ export const emptyHeader: NativeStackNavigationOptions = {
   headerStyle: {
     backgroundColor: Colors.backgroundPrimary,
   },
+  // Hide the Liquid Glass capsules around header buttons on iOS 26+
+  headerLeftBackgroundVisible: false,
+  headerRightBackgroundVisible: false,
 }
 
 export const drawerHeader: NativeStackNavigationOptions = {

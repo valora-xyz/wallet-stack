@@ -1,6 +1,5 @@
 import React from 'react'
 import { Platform, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native'
-import { InCustomHeaderContext } from 'src/components/BackButton'
 import { styles as headerStyles } from 'src/navigator/Headers'
 
 interface Props {
@@ -20,14 +19,12 @@ function CustomHeader({ left, right, title, style }: Props) {
       title
     )
   return (
-    <InCustomHeaderContext.Provider value={true}>
-      <View style={style ? [styles.container, style] : styles.container}>
-        {!!title && <View style={styles.titleContainer}>{titleComponent}</View>}
-        {/* Need left element to be an empty view if not provided for right alignment to work */}
-        {left ? <View style={styles.buttonContainer}>{left}</View> : <View />}
-        {!!right && <View style={styles.buttonContainer}>{right}</View>}
-      </View>
-    </InCustomHeaderContext.Provider>
+    <View style={style ? [styles.container, style] : styles.container}>
+      {!!title && <View style={styles.titleContainer}>{titleComponent}</View>}
+      {/* Need left element to be an empty view if not provided for right alignment to work */}
+      {left ? <View style={styles.buttonContainer}>{left}</View> : <View />}
+      {!!right && <View style={styles.buttonContainer}>{right}</View>}
+    </View>
   )
 }
 
