@@ -3,6 +3,7 @@ import { sleep } from 'src/utils/sleep'
 // Import the actions included in the logger blocklist below.
 import { REHYDRATE } from 'redux-persist'
 import { Actions as AccountActions } from 'src/account/actions'
+import { devAccountSetupSaga } from 'src/account/devAccountSetup'
 import { accountSaga } from 'src/account/saga'
 import { devModeSelector } from 'src/account/selectors'
 import { analyticsSaga } from 'src/analytics/saga'
@@ -132,7 +133,6 @@ export function* rootSaga() {
     yield* spawn(sendSaga)
     yield* spawn(jumpstartSaga)
     yield* spawn(importSaga)
-    yield* spawn(checkAccountExistenceSaga)
     yield* spawn(fiatExchangesSaga)
     yield* spawn(walletConnectSaga)
     yield* spawn(checkAndroidMobileServicesSaga)
@@ -145,6 +145,10 @@ export function* rootSaga() {
     yield* spawn(pointsSaga)
     yield* spawn(earnSaga)
     yield* spawn(sendCallsSaga)
+    // Runs after the other sagas are listening, but before checkAccountExistenceSaga and
+    // before the app renders (AppInitGate waits for sagasFinishedLoading)
+    yield* call(devAccountSetupSaga)
+    yield* spawn(checkAccountExistenceSaga)
   } catch (error) {
     Logger.error('@rootSaga', 'Error while initializing sagas', error)
     // Propagate so it's handled by Sentry

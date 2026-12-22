@@ -56,6 +56,12 @@ const App = createApp({
   },
   experimental: {
     firebase: expoConfig.extra?.firebaseEnabled ?? false,
+    ...(__DEV__ && {
+      devAccount: {
+        mnemonic: process.env.EXPO_PUBLIC_DEV_MNEMONIC,
+        pin: process.env.EXPO_PUBLIC_DEV_PIN,
+      },
+    }),
     alchemyApiKey: process.env.EXPO_PUBLIC_ALCHEMY_API_KEY!,
     bidali: {
       url: isE2E ? 'https://commerce.bidali.com' : process.env.EXPO_PUBLIC_BIDALI_URL!,

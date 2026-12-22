@@ -77,6 +77,24 @@ optional bidali: object;
 url: string
 ```
 
+#### devAccount?
+
+```ts
+optional devAccount: object;
+```
+
+##### devAccount.mnemonic?
+
+```ts
+optional mnemonic: string;
+```
+
+##### devAccount.pin?
+
+```ts
+optional pin: string;
+```
+
 #### disableNfts?
 
 ```ts
