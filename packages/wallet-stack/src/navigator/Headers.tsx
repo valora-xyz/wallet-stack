@@ -53,6 +53,14 @@ export const styles = StyleSheet.create({
   },
 })
 
+// Keep the pre-Liquid Glass look of native headers on iOS 26+: no glass capsules around
+// header buttons and no blur where content scrolls under the header
+const preLiquidGlassHeader: NativeStackNavigationOptions = {
+  headerLeftBackgroundVisible: false,
+  headerRightBackgroundVisible: false,
+  scrollEdgeEffects: { top: 'hidden', bottom: 'hidden', left: 'hidden', right: 'hidden' },
+}
+
 export const nuxNavigationOptions: NativeStackNavigationOptions = {
   headerShown: true,
   headerTransparent: true,
@@ -65,9 +73,7 @@ export const nuxNavigationOptions: NativeStackNavigationOptions = {
   headerStyle: {
     backgroundColor: 'transparent',
   },
-  // Hide the Liquid Glass capsules around header buttons on iOS 26+
-  headerLeftBackgroundVisible: false,
-  headerRightBackgroundVisible: false,
+  ...preLiquidGlassHeader,
 }
 
 export const nuxNavigationOptionsOnboarding: NativeStackNavigationOptions = {
@@ -92,9 +98,7 @@ export const emptyHeader: NativeStackNavigationOptions = {
   headerStyle: {
     backgroundColor: Colors.backgroundPrimary,
   },
-  // Hide the Liquid Glass capsules around header buttons on iOS 26+
-  headerLeftBackgroundVisible: false,
-  headerRightBackgroundVisible: false,
+  ...preLiquidGlassHeader,
 }
 
 export const drawerHeader: NativeStackNavigationOptions = {
