@@ -25,6 +25,7 @@ import BackChevron from 'src/icons/BackChevron'
 import ForwardChevron from 'src/icons/ForwardChevron'
 import Refresh from 'src/icons/Refresh'
 import TripleDotVertical from 'src/icons/TripleDotVertical'
+import { useInjectedProvider } from 'src/injectedProvider/useInjectedProvider'
 import { HeaderTitleWithSubtitle } from 'src/navigator/Headers'
 import { navigateBack } from 'src/navigator/NavigationService'
 import { Screens } from 'src/navigator/Screens'
@@ -59,6 +60,7 @@ function WebViewScreen({ route, navigation }: Props) {
   ).disabledMediaPlaybackRequiresUserActionOrigins
 
   const webViewRef = useRef<WebViewRef>(null)
+  const injectedProviderProps = useInjectedProvider(webViewRef)
   const [canGoBack, setCanGoBack] = useState(false)
   const [canGoForward, setCanGoForward] = useState(false)
   const [showingBottomSheet, setShowingBottomSheet] = useState(false)
@@ -223,6 +225,7 @@ function WebViewScreen({ route, navigation }: Props) {
             handleSetNavigationTitle(navState.url, navState.title, navState.loading)
           }}
           mediaPlaybackRequiresUserAction={mediaPlaybackRequiresUserAction}
+          {...injectedProviderProps}
           testID={activeDapp ? `WebViewScreen/${activeDapp.name}` : 'RNWebView'}
         />
         <KeyboardSpacer />

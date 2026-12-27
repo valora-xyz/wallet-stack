@@ -3,6 +3,7 @@ import React, { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { StyleSheet } from 'react-native'
 import InLineNotification, { NotificationVariant } from 'src/components/InLineNotification'
+import { getInjectedSession } from 'src/injectedProvider/injectedRequests'
 import { useDispatch, useSelector } from 'src/redux/hooks'
 import { NETWORK_NAMES } from 'src/shared/conts'
 import { Spacing } from 'src/styles/styles'
@@ -56,7 +57,7 @@ function ActionRequest(props: ActionRequestProps) {
 
   const sessions = useSelector(sessionsSelector)
   const activeSession = useMemo(() => {
-    return sessions.find((s) => s.topic === request.topic)
+    return sessions.find((s) => s.topic === request.topic) ?? getInjectedSession(request.topic)
   }, [sessions])
   const { url, dappName, dappImageUrl } = useDappMetadata(activeSession?.peer.metadata)
   const isDappListed = useIsDappListed(url)

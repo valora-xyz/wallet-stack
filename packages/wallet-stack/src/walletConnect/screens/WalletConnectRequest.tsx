@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { ActivityIndicator, StyleSheet, Text } from 'react-native'
 import { WalletConnectPairingOrigin } from 'src/analytics/types'
 import BottomSheetScrollView from 'src/components/BottomSheetScrollView'
+import InjectedConnectRequest from 'src/injectedProvider/InjectedConnectRequest'
 import { Screens } from 'src/navigator/Screens'
 import { StackParamList } from 'src/navigator/types'
 import colors from 'src/styles/colors'
@@ -42,6 +43,10 @@ function WalletConnectRequest({ route: { params } }: Props) {
       {params.type === WalletConnectRequestType.Session && <SessionRequest {...params} />}
 
       {params.type === WalletConnectRequestType.Action && <ActionRequest {...params} />}
+
+      {params.type === WalletConnectRequestType.InjectedConnect && (
+        <InjectedConnectRequest {...params} />
+      )}
 
       {params.type === WalletConnectRequestType.TimeOut && <ConnectionTimedOut />}
     </BottomSheetScrollView>
