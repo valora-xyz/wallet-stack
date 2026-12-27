@@ -111,6 +111,8 @@ export const eventDocs: Record<AnalyticsEventType, string> = {
   // to avoid tracking through omission
   [SettingsEvents.settings_recovery_phrase]: ``,
   [SettingsEvents.settings_private_key]: ``,
+  [SettingsEvents.settings_token_approvals]: `when a user opens the list of token approvals from the security menu`,
+  [SettingsEvents.settings_token_approval_revoke]: `when a user confirms to revoke a token approval`,
   [SettingsEvents.settings_haptic_feedback]: ``,
   [SettingsEvents.settings_analytics]: ``,
   [SettingsEvents.settings_revoke_phone_number]: ``,

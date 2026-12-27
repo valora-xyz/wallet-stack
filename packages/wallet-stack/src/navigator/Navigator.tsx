@@ -18,6 +18,7 @@ import PrivateKey from 'src/account/PrivateKey'
 import Profile from 'src/account/Profile'
 import ProfileSubmenu from 'src/account/ProfileSubmenu'
 import SecuritySubmenu from 'src/account/SecuritySubmenu'
+import TokenApprovals from 'src/approvals/TokenApprovals'
 import StoreWipeRecoveryScreen from 'src/account/StoreWipeRecoveryScreen'
 import Support from 'src/account/Support'
 import SupportContact from 'src/account/SupportContact'
@@ -328,6 +329,11 @@ const settingsScreens = (Navigator: typeof Stack) => (
       options={noHeader}
     />
     <Navigator.Screen name={Screens.PrivateKey} component={PrivateKey} options={noHeader} />
+    <Navigator.Screen
+      name={Screens.TokenApprovals}
+      component={TokenApprovals}
+      options={headerWithBackButton}
+    />
     <Navigator.Screen
       name={Screens.Language}
       component={Language}

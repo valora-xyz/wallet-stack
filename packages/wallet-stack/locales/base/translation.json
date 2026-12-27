@@ -3008,5 +3008,83 @@
       "cta": "Exit Demo"
     },
     "inAppIndicatorLabel": "Demo Mode"
+  },
+  "signingPreview": {
+    "youSend": "You send",
+    "youReceive": "You receive",
+    "noChanges": "No tokens left or entered your wallet when we tested this. It can still change other things.",
+    "approvals": "Access to your tokens",
+    "grantUnlimited": "{{spender}} can spend all of your {{asset}}, now and later",
+    "grantLimited": "{{spender}} can spend up to {{amount}} {{asset}}",
+    "grantLimitedUnknownAmount": "{{spender}} can move some of your assets: {{asset}}",
+    "grantNft": "{{spender}} can move one of your NFTs from {{asset}}",
+    "grantCollection": "{{spender}} can move all of your NFTs from {{asset}}",
+    "revoke": "{{spender}} loses access to {{asset}}",
+    "unknownToken": "unknown token {{address}}",
+    "nft_one": "{{count}} NFT from {{address}}",
+    "nft_few": "{{count}} NFTs from {{address}}",
+    "nft_many": "{{count}} NFTs from {{address}}",
+    "nft_other": "{{count}} NFTs from {{address}}",
+    "permitTitle": "Allow token access",
+    "permitDescription": "{{dappName}} asks for permission to move your tokens. This signature is enough, you don't need to send a transaction.",
+    "otherNetworkWarning": {
+      "title": "Different network",
+      "description": "This signature has effect on {{networkName}}, not on the network the app is connected to."
+    },
+    "unlimitedWarning": {
+      "title": "Unlimited access",
+      "description": "You can lose everything you hold of this asset if the app is malicious or gets hacked. Only continue if you trust it."
+    },
+    "personalWalletWarning": {
+      "title": "Possible scam",
+      "description": "This request gives access to a personal wallet, not to an app. Real apps almost never ask for this."
+    },
+    "revertWarning": {
+      "title": "This transaction will probably fail",
+      "description": "It failed when we tested it. You can still lose the network fee if you continue."
+    },
+    "unavailableWarning": {
+      "title": "No preview available",
+      "description": "We couldn't fully check what this request does. Only continue if you trust the app."
+    },
+    "unreadableWarning": {
+      "title": "We can't read this request",
+      "description": "Signatures can give access to your assets. Only continue if you trust the app and know what this is for."
+    }
+  },
+  "tokenApprovals": {
+    "title": "Token approvals",
+    "description": "These apps can move your tokens without asking you again. Remove access for apps you don't use.",
+    "empty": "No app has access to your tokens.",
+    "emptyIncomplete": "We didn't find any apps with access to your tokens.",
+    "incomplete": {
+      "title": "This list can be incomplete",
+      "description": "We can't see all approvals on {{networks}}. For some tokens and apps, only the most used ones are checked."
+    },
+    "failed": {
+      "title": "Some networks are missing",
+      "description": "We couldn't check {{networks}}. Try again later.",
+      "cta": "Try again"
+    },
+    "unverified": {
+      "title": "Unknown tokens",
+      "description": "We couldn't confirm that you gave this access. Scam tokens can fake it to get your attention, so don't visit their websites."
+    },
+    "spenderOnNetwork": "{{spender}} on {{networkName}}",
+    "unlimited": "Unlimited",
+    "limited": "Limited",
+    "collection": "All NFTs",
+    "revokeTitle": "Remove access",
+    "revokeDescription": "{{spender}} will no longer be able to move your {{asset}}. You pay a network fee for this.",
+    "revokeAction": "Remove access",
+    "revokeSuccess": "Access removed",
+    "revokeError": {
+      "title": "Access not removed",
+      "description": "Something went wrong. Refresh the list and try again."
+    },
+    "notEnoughGas": {
+      "title": "Not enough for the network fee",
+      "description": "Add {{feeCurrencies}} on {{networkName}} to your wallet to remove access."
+    }
   }
 }

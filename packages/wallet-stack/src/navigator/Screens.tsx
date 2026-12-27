@@ -91,6 +91,7 @@ export enum Screens {
   TabDiscover = 'TabDiscover',
   TabHome = 'TabHome',
   TabWallet = 'TabWallet',
+  TokenApprovals = 'TokenApprovals',
   TokenDetails = 'TokenDetails',
   TokenDetailsMoreActions = 'TokenDetailsMoreActions',
   TokenImport = 'TokenImport',

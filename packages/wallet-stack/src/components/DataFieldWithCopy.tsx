@@ -17,9 +17,19 @@ interface Props {
   testID: string
   onCopy?: () => void
   style?: StyleProp<ViewStyle>
+  // Show the whole value instead of cutting it after one line
+  multiline?: boolean
 }
 
-function DataFieldWithCopy({ label, value, copySuccessMessage, testID, onCopy, style }: Props) {
+function DataFieldWithCopy({
+  label,
+  value,
+  copySuccessMessage,
+  testID,
+  onCopy,
+  style,
+  multiline = false,
+}: Props) {
   const handleCopy = () => {
     onCopy?.()
 
@@ -36,7 +46,7 @@ function DataFieldWithCopy({ label, value, copySuccessMessage, testID, onCopy, s
         <Text
           testID={`${testID}/Value`}
           style={styles.transactionData}
-          numberOfLines={1}
+          numberOfLines={multiline ? undefined : 1}
           ellipsizeMode="tail"
         >
           {value}

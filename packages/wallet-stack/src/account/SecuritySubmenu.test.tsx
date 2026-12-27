@@ -58,6 +58,16 @@ describe('SecuritySubmenu', () => {
     expect(getByText('deleteAccountTitle')).toBeTruthy()
   })
 
+  it('opens the token approvals', () => {
+    const { getByTestId } = render(
+      <Provider store={createMockStore()}>
+        <MockedNavigator component={SecuritySubmenu}></MockedNavigator>
+      </Provider>
+    )
+    fireEvent.press(getByTestId('TokenApprovals'))
+    expect(navigate).toHaveBeenCalledWith(Screens.TokenApprovals)
+  })
+
   it('triggers the correct actions on change data preferences', () => {
     const store = createMockStore({})
     const { getByText } = render(
