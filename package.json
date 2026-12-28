@@ -132,7 +132,9 @@
     "**/viem/ws": "^8.23.0",
     "@walletconnect/utils/viem": "^2.38.0",
     "**/ethers/ws": "^8.23.0",
-    "**/@react-navigation/*/nanoid": "^3.3.18"
+    "**/@react-navigation/*/nanoid": "^3.3.18",
+    "es-toolkit": "^1.53.1",
+    "css-select": "^7.0.0"
   },
   "multi-release": {
     "deps": {
