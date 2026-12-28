@@ -118,7 +118,7 @@ describe('NavigationService', () => {
 
     await waitFor(() => expect(getByText('Screen TabNavigator')).toBeTruthy())
     expect(queryByText('Screen FiatExchangeCurrencyBottomSheet')).toBeNull()
-    expect(navigationRef.getRootState().routes.map((route) => route.name)).toEqual([
+    expect(navigationRef.getRootState()!.routes.map((route) => route.name)).toEqual([
       Screens.MainModal,
     ])
   })
@@ -158,7 +158,7 @@ describe('NavigationService', () => {
 
     // What the bottom sheet navigator dispatches when the sheet reports that it is open
     const reportSheetOpen = () => {
-      const state = navigationRef.getRootState()
+      const state = navigationRef.getRootState()!
       act(() => {
         navigationRef.dispatch({
           type: 'SNAP_TO',

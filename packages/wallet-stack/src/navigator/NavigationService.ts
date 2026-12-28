@@ -31,7 +31,7 @@ const NAVIGATOR_INIT_RETRIES = 10
 
 type SafeNavigate = typeof navigate
 
-export const navigationRef = createNavigationContainerRef()
+export const navigationRef = createNavigationContainerRef<StackParamList>()
 export const navigatorIsReadyRef: MutableRefObject<boolean | null> = createRef()
 navigatorIsReadyRef.current = false
 
@@ -117,12 +117,7 @@ export function navigate<RouteName extends keyof StackParamList>(
   ensureNavigator()
     .then(() => {
       Logger.debug(`${TAG}@navigate`, `Dispatch ${routeName}`)
-      navigationRef.current?.dispatch(
-        CommonActions.navigate({
-          name: routeName,
-          params,
-        })
-      )
+      navigationRef.current?.dispatch(CommonActions.navigate(routeName, params))
     })
     .catch((reason) => {
       Logger.error(`${TAG}@navigate`, 'Navigation failure', reason)
