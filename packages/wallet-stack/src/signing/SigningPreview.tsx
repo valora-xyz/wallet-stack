@@ -6,7 +6,9 @@ import { formatShortenedAddress } from 'src/account/utils'
 import { getSpenderName } from 'src/approvals/spenders'
 import InLineNotification, { NotificationVariant } from 'src/components/InLineNotification'
 import SkeletonPlaceholder from 'src/components/SkeletonPlaceholder'
-import { formatValueToDisplay } from 'src/components/TokenDisplay'
+import TokenDisplay, { formatValueToDisplay } from 'src/components/TokenDisplay'
+import TokenIcon, { IconSize } from 'src/components/TokenIcon'
+import ArrowDown from 'src/icons/ArrowDown'
 import { useSelector } from 'src/redux/hooks'
 import { Grant, isUnlimited } from 'src/signing/decodeGrants'
 import { getTokenLabel } from 'src/signing/getTokenLabel'
@@ -23,8 +25,12 @@ interface Props {
   preview: SigningPreviewData
 }
 
+function toDecimalAmount(amount: bigint, decimals: number) {
+  return new BigNumber(amount.toString()).shiftedBy(-decimals).absoluteValue()
+}
+
 function formatAmount(amount: bigint, decimals: number) {
-  return formatValueToDisplay(new BigNumber(amount.toString()).shiftedBy(-decimals))
+  return formatValueToDisplay(toDecimalAmount(amount, decimals))
 }
 
 export default function SigningPreview({ preview }: Props) {
@@ -55,7 +61,7 @@ export default function SigningPreview({ preview }: Props) {
     const token = tokensById[id]
     return token
       ? t('tokenAmount', {
-          tokenAmount: formatAmount(absoluteAmount, token.decimals),
+          tokenAmount: formatAmount(amount, token.decimals),
           tokenSymbol: getTokenLabel(token),
         })
       : t('signingPreview.unknownToken', { address: shortAddress })
@@ -93,15 +99,35 @@ export default function SigningPreview({ preview }: Props) {
       : t('signingPreview.grantLimitedUnknownAmount', { spender, asset })
   }
 
-  const renderSection = (label: string, lines: string[], testID: string) =>
-    lines.length > 0 && (
-      <View style={styles.section} testID={testID}>
+  const renderChanges = (label: string, items: AssetChange[], testID: string) =>
+    items.length > 0 && (
+      <View testID={testID}>
         <Text style={styles.label}>{label}</Text>
-        {lines.map((line, i) => (
-          <Text key={i} style={styles.line}>
-            {line}
-          </Text>
-        ))}
+        {items.map((change, i) => {
+          const token = change.type === 'token' ? tokensById[change.id] : undefined
+          const isIncoming = change.amount > BigInt(0)
+          // A scam can send a worthless token, so only tokens that we list look like a gain
+          const isListedGain = isIncoming && !!token && !token.isManuallyImported
+          return (
+            <View key={i} style={styles.row}>
+              <TokenIcon token={token ?? {}} size={IconSize.LARGE} />
+              <View style={styles.rowText}>
+                <Text style={[styles.amount, isListedGain && styles.gain]}>
+                  {token && (isIncoming ? '+' : '-')}
+                  {getChangeText(change)}
+                </Text>
+                {token && (
+                  <TokenDisplay
+                    style={styles.fiat}
+                    amount={toDecimalAmount(change.amount, token.decimals)}
+                    tokenId={token.tokenId}
+                    errorFallback=""
+                  />
+                )}
+              </View>
+            </View>
+          )
+        })}
       </View>
     )
 
@@ -124,33 +150,53 @@ export default function SigningPreview({ preview }: Props) {
   )
 
   const changes = simulation?.status === 'success' ? simulation.changes : []
+  const outgoing = changes.filter(({ amount }) => amount < BigInt(0))
+  const incoming = changes.filter(({ amount }) => amount > BigInt(0))
 
   return (
     <View testID="SigningPreview">
-      {renderSection(
-        t('signingPreview.youSend'),
-        changes.filter(({ amount }) => amount < BigInt(0)).map(getChangeText),
-        'SigningPreview/Send'
-      )}
-      {renderSection(
-        t('signingPreview.youReceive'),
-        changes.filter(({ amount }) => amount > BigInt(0)).map(getChangeText),
-        'SigningPreview/Receive'
-      )}
-      {renderSection(
-        t('signingPreview.approvals'),
-        grants.map(getGrantText),
-        'SigningPreview/Approvals'
-      )}
-      {simulation?.status === 'success' && !changes.length && !grants.length && (
-        <Text style={[styles.line, styles.section]}>{t('signingPreview.noChanges')}</Text>
-      )}
+      {hasPersonalWalletSpender &&
+        renderWarning('personalWalletWarning', NotificationVariant.Error)}
       {isLoading && (
-        <View style={styles.section} testID="SigningPreview/Loading">
+        <View style={[styles.card, styles.section]} testID="SigningPreview/Loading">
           <SkeletonPlaceholder>
             <View style={styles.loader} />
           </SkeletonPlaceholder>
         </View>
+      )}
+      {changes.length > 0 && (
+        <View style={[styles.card, styles.section]}>
+          {renderChanges(t('signingPreview.youSend'), outgoing, 'SigningPreview/Send')}
+          {outgoing.length > 0 && incoming.length > 0 && (
+            <View style={styles.divider}>
+              <View style={styles.dividerLine} />
+              <View style={styles.dividerIcon}>
+                <ArrowDown color={Colors.contentSecondary} />
+              </View>
+              <View style={styles.dividerLine} />
+            </View>
+          )}
+          {renderChanges(t('signingPreview.youReceive'), incoming, 'SigningPreview/Receive')}
+        </View>
+      )}
+      {grants.length > 0 && (
+        <View style={[styles.card, styles.section]} testID="SigningPreview/Approvals">
+          <Text style={styles.label}>{t('signingPreview.approvals')}</Text>
+          {grants.map((grant, i) => (
+            <View key={i} style={styles.row}>
+              <TokenIcon
+                token={(networkId && tokensById[getTokenId(networkId, grant.contract)]) || {}}
+                size={IconSize.LARGE}
+              />
+              <Text style={styles.grant}>{getGrantText(grant)}</Text>
+            </View>
+          ))}
+        </View>
+      )}
+      {simulation?.status === 'success' && !changes.length && !grants.length && (
+        <Text style={[styles.card, styles.section, styles.noChanges]}>
+          {t('signingPreview.noChanges')}
+        </Text>
       )}
       {isOtherNetwork && networkId && (
         <InLineNotification
@@ -163,8 +209,6 @@ export default function SigningPreview({ preview }: Props) {
           testID="SigningPreview/otherNetworkWarning"
         />
       )}
-      {hasPersonalWalletSpender &&
-        renderWarning('personalWalletWarning', NotificationVariant.Error)}
       {hasUnlimitedGrant && renderWarning('unlimitedWarning')}
       {simulation?.status === 'reverted' && renderWarning('revertWarning')}
       {isUnavailable && renderWarning('unavailableWarning')}
@@ -177,16 +221,60 @@ const styles = StyleSheet.create({
   section: {
     marginBottom: Spacing.Regular16,
   },
+  card: {
+    padding: Spacing.Regular16,
+    borderWidth: 1,
+    borderColor: Colors.borderPrimary,
+    borderRadius: Spacing.Regular16,
+  },
   label: {
     ...typeScale.labelXSmall,
     color: Colors.contentSecondary,
-    marginBottom: Spacing.Tiny4,
   },
-  line: {
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.Small12,
+    marginTop: Spacing.Small12,
+  },
+  rowText: {
+    flex: 1,
+  },
+  amount: {
+    ...typeScale.labelSemiBoldLarge,
+  },
+  gain: {
+    color: Colors.successPrimary,
+  },
+  fiat: {
+    ...typeScale.bodySmall,
+    color: Colors.contentSecondary,
+  },
+  grant: {
     ...typeScale.labelSemiBoldSmall,
+    flex: 1,
+  },
+  divider: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: Spacing.Smallest8,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: Colors.borderPrimary,
+  },
+  dividerIcon: {
+    padding: Spacing.Tiny4,
+    borderWidth: 1,
+    borderColor: Colors.borderPrimary,
+    borderRadius: 100,
+  },
+  noChanges: {
+    ...typeScale.bodySmall,
   },
   loader: {
-    height: 20,
+    height: 40,
     width: 200,
   },
 })

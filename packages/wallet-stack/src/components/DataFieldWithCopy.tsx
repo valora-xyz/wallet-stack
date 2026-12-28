@@ -45,7 +45,7 @@ function DataFieldWithCopy({
       <View style={styles.transactionDataContainer}>
         <Text
           testID={`${testID}/Value`}
-          style={styles.transactionData}
+          style={multiline ? styles.transactionData : [styles.transactionData, styles.singleLine]}
           numberOfLines={multiline ? undefined : 1}
           ellipsizeMode="tail"
         >
@@ -63,6 +63,7 @@ const styles = StyleSheet.create({
   container: {
     padding: Spacing.Regular16,
     backgroundColor: Colors.backgroundSecondary,
+    borderRadius: Spacing.Regular16,
     marginTop: Spacing.Smallest8,
     marginBottom: Spacing.Large32,
   },
@@ -79,6 +80,11 @@ const styles = StyleSheet.create({
   transactionData: {
     ...typeScale.bodyMedium,
     flex: 1,
+  },
+  // Raw data that few users can read, so it must not stand out
+  singleLine: {
+    ...typeScale.bodySmall,
+    color: Colors.contentSecondary,
   },
 })
 

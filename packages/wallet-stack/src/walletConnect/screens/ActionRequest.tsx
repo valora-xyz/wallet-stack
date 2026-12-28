@@ -210,17 +210,6 @@ function ActionRequest(props: ActionRequestProps) {
       testId="WalletConnectActionRequest"
     >
       <SigningPreview preview={preview} />
-      <ActionRequestPayload
-        session={activeSession}
-        request={request}
-        method={method}
-        preparedRequest={
-          (isTransactionRequest(props) || isSendCallsRequest(props)) &&
-          props.preparedRequest.success
-            ? props.preparedRequest.data
-            : undefined
-        }
-      />
       {(isTransactionRequest(props) || isSendCallsRequest(props)) &&
         props.preparedRequest.success && (
           <EstimatedNetworkFee
@@ -233,6 +222,17 @@ function ActionRequest(props: ActionRequestProps) {
             }
           />
         )}
+      <ActionRequestPayload
+        session={activeSession}
+        request={request}
+        method={method}
+        preparedRequest={
+          (isTransactionRequest(props) || isSendCallsRequest(props)) &&
+          props.preparedRequest.success
+            ? props.preparedRequest.data
+            : undefined
+        }
+      />
       {isSendCallsRequest(props) &&
         props.preparedRequest.success &&
         props.preparedRequest.data.length > 1 &&

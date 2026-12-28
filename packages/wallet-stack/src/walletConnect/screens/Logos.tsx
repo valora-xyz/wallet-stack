@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { Image, StyleSheet, Text, View } from 'react-native'
 import { SvgUri } from 'react-native-svg'
 import Logo from 'src/images/Logo'
@@ -14,6 +14,8 @@ interface Props {
 }
 
 export default function Logos({ dappImageUrl, dappName }: Props) {
+  const [hasImageError, setHasImageError] = useState(false)
+
   if (!dappImageUrl) {
     return null
   }
@@ -38,8 +40,13 @@ export default function Logos({ dappImageUrl, dappName }: Props) {
           <View style={styles.logoBackground}>
             <SvgUri width={24} height={24} uri={dappImageUrl} />
           </View>
-        ) : dappImageUrl ? (
-          <Image style={styles.dappImage} source={{ uri: dappImageUrl }} resizeMode="cover" />
+        ) : !hasImageError ? (
+          <Image
+            style={styles.dappImage}
+            source={{ uri: dappImageUrl }}
+            resizeMode="cover"
+            onError={() => setHasImageError(true)}
+          />
         ) : (
           <View style={[styles.logoBackground, styles.placeholderLogoBackground]}>
             <Text allowFontScaling={false} style={styles.placeholderLogoText}>
@@ -77,7 +84,7 @@ const styles = StyleSheet.create({
   },
   placeholderLogoBackground: {
     backgroundColor: Colors.backgroundPrimary,
-    marginRight: -Spacing.Small12,
+    marginLeft: -Spacing.Tiny4,
     borderColor: Colors.borderPrimary,
     borderWidth: 1,
   },

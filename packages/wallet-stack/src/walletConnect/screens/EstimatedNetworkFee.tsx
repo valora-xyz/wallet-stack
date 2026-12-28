@@ -93,6 +93,7 @@ export default function EstimatedNetworkFee({ isLoading, networkId, transactions
             showLocalAmount={true}
             showSymbol={true}
             hideSign={true}
+            errorFallback=""
             testID="EstimatedNetworkFee/AmountLocal"
           />
         </View>
@@ -110,19 +111,24 @@ export default function EstimatedNetworkFee({ isLoading, networkId, transactions
 
 const styles = StyleSheet.create({
   container: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: Spacing.Regular16,
     marginBottom: Spacing.Thick24,
   },
   labelText: {
-    ...typeScale.labelXSmall,
+    ...typeScale.bodySmall,
     color: Colors.contentSecondary,
-    marginBottom: Spacing.Tiny4,
+    flex: 1,
   },
   amountPrimaryText: {
     ...typeScale.labelSemiBoldSmall,
+    textAlign: 'right',
   },
   amountSecondaryText: {
     ...typeScale.bodyXSmall,
     color: Colors.contentSecondary,
+    textAlign: 'right',
   },
   contentLoading: {
     opacity: 0,

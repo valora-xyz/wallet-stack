@@ -19,6 +19,7 @@ import BottomSheet, { BottomSheetModalRefType } from 'src/components/BottomSheet
 import Button, { BtnSizes } from 'src/components/Button'
 import InLineNotification, { NotificationVariant } from 'src/components/InLineNotification'
 import { formatValueToDisplay } from 'src/components/TokenDisplay'
+import TokenIcon, { IconSize } from 'src/components/TokenIcon'
 import Touchable from 'src/components/Touchable'
 import { CANCELLED_PIN_INPUT } from 'src/pincode/authentication'
 import { prepareTransactions } from 'src/public/prepareTransactions'
@@ -48,6 +49,10 @@ const TAG = 'approvals/TokenApprovals'
 
 function getNetworkNames(networkIds: NetworkId[]) {
   return networkIds.map((networkId) => NETWORK_NAMES[networkId]).join(', ')
+}
+
+function isUnlimitedApproval({ type, amount }: Approval) {
+  return type === 'collection' || isUnlimited(amount)
 }
 
 export default function TokenApprovals() {
@@ -194,6 +199,10 @@ export default function TokenApprovals() {
       testID="TokenApprovals/Item"
     >
       <View style={styles.row}>
+        <TokenIcon
+          token={tokensById[getTokenId(approval.networkId, approval.contract)] ?? {}}
+          size={IconSize.LARGE}
+        />
         <View style={styles.rowText}>
           <Text style={styles.asset}>{getAssetName(approval)}</Text>
           <Text style={styles.spender}>
@@ -208,7 +217,9 @@ export default function TokenApprovals() {
         getApprovalKey(selected) === getApprovalKey(approval) ? (
           <ActivityIndicator color={Colors.loadingIndicator} testID="TokenApprovals/Revoking" />
         ) : (
-          <Text style={styles.asset}>{getAmountText(approval)}</Text>
+          <Text style={[styles.amount, isUnlimitedApproval(approval) && styles.unlimited]}>
+            {getAmountText(approval)}
+          </Text>
         )}
       </View>
     </Touchable>
@@ -364,7 +375,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: Spacing.Regular16,
+    gap: Spacing.Small12,
     paddingVertical: Spacing.Regular16,
     borderBottomWidth: 1,
     borderBottomColor: Colors.borderPrimary,
@@ -374,6 +385,18 @@ const styles = StyleSheet.create({
   },
   asset: {
     ...typeScale.labelSemiBoldMedium,
+  },
+  amount: {
+    ...typeScale.labelSemiBoldXSmall,
+    paddingHorizontal: Spacing.Smallest8,
+    paddingVertical: Spacing.Tiny4,
+    borderRadius: Spacing.Smallest8,
+    overflow: 'hidden',
+    backgroundColor: Colors.backgroundSecondary,
+  },
+  unlimited: {
+    color: Colors.warningPrimary,
+    backgroundColor: Colors.warningSecondary,
   },
   spender: {
     ...typeScale.bodySmall,

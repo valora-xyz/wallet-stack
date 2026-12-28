@@ -64,8 +64,8 @@ describe('TokenApprovals', () => {
   })
 
   it('lists approvals with known names', async () => {
-    const { findByText, getByText, queryByTestId } = renderScreen()
-    expect(await findByText('cUSD')).toBeTruthy()
+    const { findAllByText, getByText, queryByTestId } = renderScreen()
+    expect((await findAllByText('cUSD')).length).toBeGreaterThan(0)
     expect(getByText(/"spender":"Uniswap Permit2"/)).toBeTruthy()
     expect(getByText('tokenApprovals.unlimited')).toBeTruthy()
     expect(queryByTestId('TokenApprovals/Incomplete')).toBeFalsy()

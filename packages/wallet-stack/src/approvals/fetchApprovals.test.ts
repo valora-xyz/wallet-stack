@@ -2,12 +2,21 @@ import { fetchApprovals, getRevokeTransaction } from 'src/approvals/fetchApprova
 import { getCommonSpenders } from 'src/approvals/spenders'
 import { NetworkId } from 'src/transactions/types'
 import { publicClient } from 'src/viem'
-import { Address, decodeFunctionData, erc20Abi, pad, toEventSelector } from 'viem'
+import {
+  Address,
+  decodeFunctionData,
+  encodeFunctionData,
+  erc20Abi,
+  erc721Abi,
+  numberToHex,
+  pad,
+  toEventSelector,
+} from 'viem'
 
 jest.mock('src/viem', () => ({
   publicClient: {
-    celo: { request: jest.fn(), multicall: jest.fn(), getTransaction: jest.fn() },
-    ethereum: { request: jest.fn(), multicall: jest.fn(), getTransaction: jest.fn() },
+    celo: { request: jest.fn(), readContract: jest.fn(), getTransaction: jest.fn() },
+    ethereum: { request: jest.fn(), readContract: jest.fn(), getTransaction: jest.fn() },
   },
 }))
 
@@ -30,9 +39,12 @@ function log(address: Address, topic = APPROVAL, extraTopics: string[] = []) {
     transactionHash: `0x${address.slice(-2)}`,
   }
 }
-const ok = (result: unknown) => ({ status: 'success', result })
-const failure = { status: 'failure', error: { functionName: 'allowance' } }
-const requestFailure = { status: 'failure', error: { functionName: 'aggregate3' } }
+const ok = (result: bigint | boolean) => ({
+  success: true,
+  returnData: numberToHex(BigInt(result), { size: 32 }),
+})
+const failure = { success: false, returnData: '0x' }
+const requestFailure = new Error('request failed')
 
 describe('fetchApprovals', () => {
   beforeEach(() => {
@@ -46,13 +58,28 @@ describe('fetchApprovals', () => {
       log(unlistedToken, APPROVAL_FOR_ALL),
       log(unlistedToken, APPROVAL, [pad('0x1')]),
     ])
-    client.multicall.mockResolvedValueOnce([ok(BigInt(5))]).mockResolvedValueOnce([ok(true)])
+    client.readContract.mockResolvedValueOnce([ok(BigInt(5))]).mockResolvedValueOnce([ok(true)])
     client.getTransaction.mockResolvedValue({ from: owner })
 
     const result = await fetchApprovals(owner, { [celo]: [listedToken] }, [celo])
 
-    expect(client.multicall.mock.calls[0][0].contracts).toHaveLength(1)
-    expect(client.multicall.mock.calls[1][0].contracts).toHaveLength(1)
+    const args = [owner, spender] as const
+    expect(client.readContract.mock.calls.map(([{ args }]: any) => args[0])).toEqual([
+      [
+        {
+          target: listedToken,
+          allowFailure: true,
+          callData: encodeFunctionData({ abi: erc20Abi, functionName: 'allowance', args }),
+        },
+      ],
+      [
+        {
+          target: unlistedToken,
+          allowFailure: true,
+          callData: encodeFunctionData({ abi: erc721Abi, functionName: 'isApprovedForAll', args }),
+        },
+      ],
+    ])
     expect(result).toEqual({
       approvals: [
         expect.objectContaining({ type: 'token', contract: listedToken, amount: BigInt(5) }),
@@ -69,7 +96,9 @@ describe('fetchApprovals', () => {
 
   it('leaves out revoked approvals and marks approvals that the user did not send', async () => {
     client.request.mockResolvedValue([log(listedToken), log(unlistedToken)])
-    client.multicall.mockResolvedValueOnce([ok(BigInt(0))]).mockResolvedValueOnce([ok(BigInt(5))])
+    client.readContract
+      .mockResolvedValueOnce([ok(BigInt(0))])
+      .mockResolvedValueOnce([ok(BigInt(5))])
     client.getTransaction.mockResolvedValue({ from: spender })
 
     const result = await fetchApprovals(owner, { [celo]: [listedToken] }, [celo])
@@ -81,7 +110,7 @@ describe('fetchApprovals', () => {
   it('still lists known tokens when many fake approvals make the node slow', async () => {
     jest.useFakeTimers()
     client.request.mockResolvedValue([log(listedToken), log(unlistedToken)])
-    client.multicall.mockResolvedValue([ok(BigInt(5))])
+    client.readContract.mockResolvedValue([ok(BigInt(5))])
     client.getTransaction.mockReturnValue(new Promise(jest.fn()))
 
     const promise = fetchApprovals(owner, { [celo]: [listedToken] }, [celo])
@@ -94,9 +123,12 @@ describe('fetchApprovals', () => {
     ])
   })
 
-  it('says that the list is incomplete when an approval cannot be read', async () => {
+  it.each([
+    ['fails', failure],
+    ['returns nothing', { success: true, returnData: '0x' }],
+  ])('says that the list is incomplete when a contract %s', async (_, reply) => {
     client.request.mockResolvedValue([log(unlistedToken)])
-    client.multicall.mockResolvedValue([failure])
+    client.readContract.mockResolvedValue([reply])
 
     const result = await fetchApprovals(owner, {}, [celo])
     expect(result).toMatchObject({ approvals: [], incompleteNetworkIds: [celo] })
@@ -105,7 +137,7 @@ describe('fetchApprovals', () => {
   it('does not wait for a network that never answers', async () => {
     jest.useFakeTimers()
     client.request.mockResolvedValue([log(listedToken)])
-    client.multicall.mockResolvedValue([ok(BigInt(5))])
+    client.readContract.mockResolvedValue([ok(BigInt(5))])
     ethereumClient.request.mockReturnValue(new Promise(jest.fn()))
 
     const promise = fetchApprovals(owner, { [celo]: [listedToken] }, [celo, ethereum])
@@ -121,7 +153,7 @@ describe('fetchApprovals', () => {
 
   it('still lists known tokens when an unlisted contract breaks the request', async () => {
     client.request.mockResolvedValue([log(listedToken), log(unlistedToken)])
-    client.multicall.mockResolvedValueOnce([ok(BigInt(5))]).mockResolvedValueOnce([requestFailure])
+    client.readContract.mockResolvedValueOnce([ok(BigInt(5))]).mockRejectedValueOnce(requestFailure)
 
     const result = await fetchApprovals(owner, { [celo]: [listedToken] }, [celo])
     expect(result.approvals).toEqual([expect.objectContaining({ contract: listedToken })])
@@ -131,7 +163,9 @@ describe('fetchApprovals', () => {
   it('checks common spenders when the node has no full history', async () => {
     client.request.mockRejectedValue(new Error('query exceeds max block range'))
     const spenders = getCommonSpenders(celo)
-    client.multicall.mockResolvedValue(spenders.map((_, i) => (i === 0 ? ok(BigInt(5)) : failure)))
+    client.readContract.mockResolvedValue(
+      spenders.map((_, i) => (i === 0 ? ok(BigInt(5)) : failure))
+    )
 
     const result = await fetchApprovals(owner, { [celo]: [listedToken] }, [celo])
     expect(result).toEqual({
@@ -151,9 +185,9 @@ describe('fetchApprovals', () => {
 
   it('reports a network that fails and still returns the others', async () => {
     client.request.mockResolvedValue([log(listedToken)])
-    client.multicall.mockResolvedValue([ok(BigInt(5))])
+    client.readContract.mockResolvedValue([ok(BigInt(5))])
     ethereumClient.request.mockRejectedValue(new Error('offline'))
-    ethereumClient.multicall.mockResolvedValue([failure, requestFailure])
+    ethereumClient.readContract.mockRejectedValue(requestFailure)
 
     const result = await fetchApprovals(
       owner,

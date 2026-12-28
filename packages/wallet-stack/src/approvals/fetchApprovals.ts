@@ -6,14 +6,18 @@ import { publicClient } from 'src/viem'
 import { networkIdToNetwork } from 'src/web3/networkConfig'
 import {
   Address,
+  concatHex,
   encodeFunctionData,
   erc20Abi,
   Hex,
+  multicall3Abi,
   numberToHex,
   pad,
   parseAbi,
+  size,
   sliceHex,
   toEventSelector,
+  toFunctionSelector,
 } from 'viem'
 
 const TAG = 'approvals/fetchApprovals'
@@ -21,13 +25,17 @@ const TAG = 'approvals/fetchApprovals'
 const APPROVAL_TOPIC = toEventSelector('Approval(address,address,uint256)')
 const APPROVAL_FOR_ALL_TOPIC = toEventSelector('ApprovalForAll(address,address,bool)')
 
-const collectionAbi = parseAbi([
-  'function isApprovedForAll(address owner, address operator) view returns (bool)',
-  'function setApprovalForAll(address operator, bool approved)',
-])
+const collectionAbi = parseAbi(['function setApprovalForAll(address operator, bool approved)'])
 
-// Calldata bytes per multicall request. The viem default of 1 kB would give hundreds of requests.
-const MULTICALL_BATCH_SIZE = 64 * 1024
+// We read thousands of approvals. The viem multicall hashes the function signature again for each
+// call, which blocks the app for many seconds, so we build the calls with these selectors.
+const READ_SELECTORS = {
+  token: toFunctionSelector('allowance(address,address)'),
+  collection: toFunctionSelector('isApprovedForAll(address,address)'),
+}
+// Same address on all networks that we support
+const MULTICALL3_ADDRESS = '0xcA11bde05977b3631167028862bE2a173976CA11'
+const MAX_CALLS_PER_REQUEST = 900
 
 // A scam token can emit any number of events, so limit the requests to verify them. Approvals over
 // the limit stay on the list as unverified.
@@ -113,44 +121,37 @@ async function readActiveApprovals(
   if (!candidates.length) {
     return { approvals: [], complete: true }
   }
-  const results = await publicClient[networkIdToNetwork[networkId]].multicall({
-    contracts: candidates.map(({ type, contract, spender }) =>
-      type === 'token'
-        ? ({
-            address: contract,
-            abi: erc20Abi,
-            functionName: 'allowance',
-            args: [owner, spender],
-          } as const)
-        : ({
-            address: contract,
-            abi: collectionAbi,
-            functionName: 'isApprovedForAll',
-            args: [owner, spender],
-          } as const)
-    ),
+  const calls = candidates.map(({ type, contract, spender }) => ({
+    target: contract,
     allowFailure: true,
-    batchSize: MULTICALL_BATCH_SIZE,
-  })
-
-  // Broken contracts fail one by one, and we can skip those. But when a whole request fails, viem
-  // gives its error to each call in it. Then we don't know any result.
-  const requestError = results.find(
-    ({ error }) => (error as { functionName?: string } | undefined)?.functionName === 'aggregate3'
-  )?.error
-  if (requestError) {
-    throw requestError
-  }
+    callData: concatHex([READ_SELECTORS[type], pad(owner), pad(spender)]),
+  }))
+  const batches = Array.from({ length: Math.ceil(calls.length / MAX_CALLS_PER_REQUEST) }, (_, i) =>
+    calls.slice(i * MAX_CALLS_PER_REQUEST, (i + 1) * MAX_CALLS_PER_REQUEST)
+  )
+  const responses = await Promise.all(
+    batches.map((batch) =>
+      publicClient[networkIdToNetwork[networkId]].readContract({
+        address: MULTICALL3_ADDRESS,
+        abi: multicall3Abi,
+        functionName: 'aggregate3',
+        args: [batch],
+      })
+    )
+  )
+  // Null when the call failed. An address without code gives an empty result.
+  const values = responses
+    .flat()
+    .map(({ success, returnData }) =>
+      success && size(returnData) >= 32 ? BigInt(sliceHex(returnData, 0, 32)) : null
+    )
 
   const approvals = candidates.flatMap((candidate, i) => {
-    const { result } = results[i]
-    if (!result) {
-      return []
-    }
-    return [{ ...candidate, amount: typeof result === 'bigint' ? result : undefined }]
+    const value = values[i]
+    return value ? [{ ...candidate, amount: candidate.type === 'token' ? value : undefined }] : []
   })
   // A malicious contract can use all gas and make the calls after it fail, so don't hide failures
-  return { approvals, complete: results.every(({ status }) => status === 'success') }
+  return { approvals, complete: values.every((value) => value !== null) }
 }
 
 /**

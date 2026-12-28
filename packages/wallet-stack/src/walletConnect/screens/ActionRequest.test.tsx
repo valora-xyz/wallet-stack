@@ -12,6 +12,7 @@ import {
   denyRequest as denyRequestV2,
 } from 'src/walletConnect/actions'
 import { simulateAssetChanges } from 'src/signing/simulateAssetChanges'
+import Colors from 'src/styles/colors'
 import { publicClient } from 'src/viem'
 import { SupportedActions } from 'src/walletConnect/constants'
 import ActionRequest, { ActionRequestProps } from 'src/walletConnect/screens/ActionRequest'
@@ -301,7 +302,13 @@ describe('ActionRequest with WalletConnect V2', () => {
       const { findByTestId, getByTestId } = renderTransaction()
 
       expect(await findByTestId('SigningPreview/Send')).toHaveTextContent(/"tokenAmount":"2.50"/)
+      expect(getByTestId('SigningPreview/Send')).toHaveTextContent(/₱3.33/)
       expect(getByTestId('SigningPreview/Receive')).toHaveTextContent(/unknownToken/)
+      expect(
+        within(getByTestId('SigningPreview/Receive')).getByText(/unknownToken/)
+      ).not.toHaveStyle({
+        color: Colors.successPrimary,
+      })
     })
 
     it('warns about access that is given inside of another call', async () => {
