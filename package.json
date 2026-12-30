@@ -125,6 +125,7 @@
     "react-native-video": "^6.16.1",
     "eslint-plugin-jsx-expressions/**/minimatch": "11.0.25",
     "undici": ">=6.29.1 <7.0.0",
+    "node-forge": "1.5.0",
     "@grpc/grpc-js": "~1.13.6",
     "postcss": "^8.5.18",
     "shell-quote": "^1.9.0",
