@@ -65,7 +65,9 @@ const config: KnipConfig = {
         'expo-splash-screen',
       ],
       ignoreBinaries: [
+        'adb', // Android Debug Bridge (used by dev:clear-data:android)
         'eas', // Expo Application Services
+        'xcrun', // Xcode CLI (used by dev:clear-data:ios)
       ],
     },
     'packages/wallet-stack': {

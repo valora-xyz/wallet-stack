@@ -209,6 +209,12 @@ export interface PublicAppConfig<tabScreenConfigs extends TabScreenConfig[] = Ta
    */
   experimental?: {
     firebase?: boolean
+    // Dev-only (ignored outside __DEV__): when no account exists yet, create one from this
+    // mnemonic and PIN at startup, skipping the onboarding flow.
+    devAccount?: {
+      mnemonic?: string
+      pin?: string
+    }
     recaptcha?: {
       iosSiteKey?: string
       androidSiteKey?: string
