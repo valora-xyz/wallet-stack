@@ -9,6 +9,7 @@ export enum WalletConnectRequestType {
   Session,
   Action,
   TimeOut,
+  InjectedConnect,
 }
 
 export type WalletConnectRequestResult =

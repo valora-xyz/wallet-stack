@@ -37,6 +37,7 @@ export enum StatsigFeatureGates {
   DISABLE_WALLET_CONNECT_V2 = 'disable_wallet_connect_v2',
   RECAPTCHA_ENABLED = 'recaptcha_enabled',
   USE_SMART_ACCOUNT_CAPABILITIES = 'use_smart_account_capabilities',
+  ALLOW_INJECTED_PROVIDER = 'allow_injected_provider',
 }
 
 export enum StatsigExperiments {

@@ -6,6 +6,7 @@ import FiatConnectQuote from 'src/fiatExchanges/quotes/FiatConnectQuote'
 import { CICOFlow, FiatExchangeFlow, SimplexQuote } from 'src/fiatExchanges/types'
 import { FiatAccount } from 'src/fiatconnect/slice'
 import { KeylessBackupFlow, KeylessBackupOrigin } from 'src/keylessBackup/types'
+import { InjectedConnectRequestProps } from 'src/injectedProvider/InjectedConnectRequest'
 import { Screens } from 'src/navigator/Screens'
 import { Nft } from 'src/nfts/types'
 import { EarnPosition } from 'src/positions/types'
@@ -325,6 +326,9 @@ export type StackParamList = {
         type: WalletConnectRequestType.Session
       } & SessionRequestProps)
     | { type: WalletConnectRequestType.TimeOut }
+    | ({
+        type: WalletConnectRequestType.InjectedConnect
+      } & InjectedConnectRequestProps)
   [Screens.WalletConnectSessions]: undefined
   [Screens.WalletSecurityPrimer]: undefined
   [Screens.WebViewScreen]: { uri: string }

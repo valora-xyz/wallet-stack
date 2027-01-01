@@ -1,14 +1,21 @@
 import { WalletKitTypes } from '@reown/walletkit'
 import { CoreTypes, SessionTypes } from '@walletconnect/types'
-import { buildApprovedNamespaces } from '@walletconnect/utils'
+import { buildApprovedNamespaces, getSdkError } from '@walletconnect/utils'
 import { expectSaga } from 'redux-saga-test-plan'
+import * as matchers from 'redux-saga-test-plan/matchers'
 import { call, select } from 'redux-saga-test-plan/matchers'
-import { EffectProviders, StaticProvider, throwError } from 'redux-saga-test-plan/providers'
+import {
+  dynamic,
+  EffectProviders,
+  StaticProvider,
+  throwError,
+} from 'redux-saga-test-plan/providers'
 import { showMessage } from 'src/alert/actions'
 import { DappRequestOrigin, WalletConnectPairingOrigin } from 'src/analytics/types'
 import { getAppConfig } from 'src/appConfig'
 import { activeDappSelector } from 'src/dapps/selectors'
 import i18n from 'src/i18n'
+import { createInjectedRequest, waitForResponse } from 'src/injectedProvider/injectedRequests'
 import {
   isBottomSheetVisible,
   navigate,
@@ -29,6 +36,7 @@ import {
   sessionProposal as sessionProposalAction,
 } from 'src/walletConnect/actions'
 import { SupportedActions, SupportedEvents, rpcError } from 'src/walletConnect/constants'
+import { handleRequest } from 'src/walletConnect/request'
 import {
   _acceptSession,
   _applyIconFixIfNeeded,
@@ -1943,5 +1951,71 @@ describe('handlePendingState', () => {
     await expectSaga(handlePendingState).withState(state).run()
 
     expect(navigate).not.toHaveBeenCalled()
+  })
+})
+
+describe('requests of the in-app browser', () => {
+  const createRequest = (id: number, method = 'personal_sign') =>
+    createInjectedRequest({
+      id,
+      origin: 'https://dapp.example',
+      chainId: 'eip155:44787',
+      method,
+      params: ['0x12', mockAccount],
+    })
+  const state = createMockStore({
+    walletConnect: { pendingActions: [], pendingSessions: [], sessions: [] },
+  }).getState()
+
+  // These requests must also work when WalletConnect never started
+  beforeEach(() => {
+    jest.clearAllMocks()
+    _setClientForTesting(null)
+  })
+
+  it('shows the request', async () => {
+    await expectSaga(_showActionRequest, createRequest(-1))
+      .withState(state)
+      .provide([[matchers.call.fn(waitForBottomSheetOpen), undefined]])
+      .run()
+    expect(navigate).toHaveBeenLastCalledWith(
+      Screens.WalletConnectRequest,
+      expect.objectContaining({ type: WalletConnectRequestType.Action, method: 'personal_sign' })
+    )
+  })
+
+  it.each([
+    [
+      'returns the signature',
+      (request: any) => acceptRequest({ request, method: SupportedActions.personal_sign }),
+      dynamic(() => '0xsigned'),
+      { result: '0xsigned' },
+    ],
+    [
+      'returns an error when signing fails',
+      (request: any) => acceptRequest({ request, method: SupportedActions.personal_sign }),
+      dynamic(() => {
+        throw new Error('failed, URL: https://node.example')
+      }),
+      { error: { code: -32603, message: 'Failed to sign or send' } },
+    ],
+    [
+      'returns the standard code when the user rejects',
+      (request: any) => denyRequest(request, getSdkError('USER_REJECTED')),
+      dynamic(() => '0xsigned'),
+      { error: { code: 4001 } },
+    ],
+  ])('%s', async (_, createAction, handleRequestResult, expected) => {
+    const response = waitForResponse((id) => {
+      void expectSaga(walletConnectSaga)
+        .withState(state)
+        .provide([
+          [matchers.call.fn(handleRequest), handleRequestResult],
+          [matchers.call.fn(isBottomSheetVisible), false],
+        ])
+        .dispatch(createAction(createRequest(id)))
+        .silentRun()
+    })
+    expect(await response).toMatchObject(expected)
   })
 })

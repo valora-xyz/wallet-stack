@@ -17,6 +17,11 @@ import { activeDappSelector } from 'src/dapps/selectors'
 import { ActiveDapp } from 'src/dapps/types'
 import i18n from 'src/i18n'
 import {
+  getInjectedSession,
+  isInjectedTopic,
+  respondToInjectedRequest,
+} from 'src/injectedProvider/injectedRequests'
+import {
   isBottomSheetVisible,
   navigate,
   navigateBack,
@@ -593,7 +598,7 @@ function* prepareNormalizedTransactions(
 }
 
 function* showActionRequest(request: WalletKitTypes.EventArguments['session_request']) {
-  if (!client) {
+  if (!client && !isInjectedTopic(request.topic)) {
     throw new Error('missing client')
   }
 
@@ -620,13 +625,6 @@ function* showActionRequest(request: WalletKitTypes.EventArguments['session_requ
     ...defaultSessionTrackedProperties,
     ...getDefaultRequestTrackedProperties(request),
   })
-
-  const activeSessions = yield* call([client, 'getActiveSessions'])
-  const activeSession = activeSessions[session.topic]
-  if (!activeSession) {
-    yield* put(denyRequest(request, getSdkError('UNAUTHORIZED_EVENT')))
-    return
-  }
 
   if (method === SupportedActions.wallet_getCapabilities) {
     const [address, requestedChainIds] = request.params.request.params
@@ -927,6 +925,10 @@ function* denySession({ session, reason }: DenySession) {
 }
 
 export function* getSessionFromRequest(request: WalletKitTypes.EventArguments['session_request']) {
+  const injectedSession = getInjectedSession(request.topic)
+  if (injectedSession) {
+    return injectedSession
+  }
   if (!client) {
     // should not happen
     throw new Error('missing client')
@@ -958,24 +960,22 @@ function* handleAcceptRequest({ actionableRequest }: AcceptRequest) {
   try {
     AppAnalytics.track(WalletConnectEvents.wc_request_accept_start, defaultTrackedProperties)
 
-    if (!client) {
-      throw new Error('Missing client')
-    }
-
-    const { topic, id } = request
-    const activeSessions = yield* call([client, 'getActiveSessions'])
-    const activeSession = activeSessions[topic]
-
-    if (!activeSession) {
-      throw new Error(`Missing active session for topic ${topic}`)
-    }
-
     const result = yield* call(handleRequest, actionableRequest)
-    const response: JsonRpcResult<WalletConnectRequestResult> = formatJsonRpcResult(id, result)
-    yield* call([client, 'respondSessionRequest'], { topic, response })
+    const response: JsonRpcResult<WalletConnectRequestResult> = formatJsonRpcResult(
+      request.id,
+      result
+    )
+    if (isInjectedTopic(request.topic)) {
+      yield* call(respondToInjectedRequest, request.id, response)
+    } else {
+      if (!client) {
+        throw new Error('Missing client')
+      }
+      yield* call([client, 'respondSessionRequest'], { topic: request.topic, response })
+    }
 
     AppAnalytics.track(WalletConnectEvents.wc_request_accept_success, defaultTrackedProperties)
-    yield* call(showWalletConnectionSuccessMessage, activeSession.peer.metadata.name)
+    yield* call(showWalletConnectionSuccessMessage, session.peer.metadata.name)
 
     yield* put(pruneExpiredSendCallsBatches({ now: Date.now() }))
   } catch (err) {
@@ -989,7 +989,12 @@ function* handleAcceptRequest({ actionableRequest }: AcceptRequest) {
     // Notify the client about the error if possible
     try {
       const { topic, id } = request
-      if (client && topic && id) {
+      if (isInjectedTopic(topic)) {
+        // The message can contain the URL of the node, so don't give it to the page
+        yield* call(respondToInjectedRequest, id, {
+          error: { code: -32603, message: 'Failed to sign or send' },
+        })
+      } else if (client && topic && id) {
         const response = formatJsonRpcResult(id, { error: e })
         yield* call([client, 'respondSessionRequest'], { topic, response })
       }
@@ -1021,13 +1026,18 @@ function* handleDenyRequest({ request, reason }: DenyRequest) {
   try {
     AppAnalytics.track(WalletConnectEvents.wc_request_deny_start, defaultTrackedProperties)
 
-    if (!client) {
-      throw new Error('Missing client')
-    }
-
     const { topic, id } = request
-    const response = formatJsonRpcError(id, reason.message)
-    yield* call([client, 'respondSessionRequest'], { topic, response })
+    if (isInjectedTopic(topic)) {
+      // Dapps expect this standard code when the user rejects a request
+      const code = reason.code === getSdkError('USER_REJECTED').code ? 4001 : reason.code
+      yield* call(respondToInjectedRequest, id, { error: { code, message: reason.message } })
+    } else {
+      if (!client) {
+        throw new Error('Missing client')
+      }
+      const response = formatJsonRpcError(id, reason.message)
+      yield* call([client, 'respondSessionRequest'], { topic, response })
+    }
     AppAnalytics.track(WalletConnectEvents.wc_request_deny_success, defaultTrackedProperties)
   } catch (err) {
     const e = ensureError(err)

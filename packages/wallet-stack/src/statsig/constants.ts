@@ -35,6 +35,7 @@ export const FeatureGates = {
   [StatsigFeatureGates.DISABLE_WALLET_CONNECT_V2]: false,
   [StatsigFeatureGates.RECAPTCHA_ENABLED]: false,
   [StatsigFeatureGates.USE_SMART_ACCOUNT_CAPABILITIES]: false,
+  [StatsigFeatureGates.ALLOW_INJECTED_PROVIDER]: false,
 } satisfies { [key in StatsigFeatureGates]: boolean }
 
 export const ExperimentConfigs = {
