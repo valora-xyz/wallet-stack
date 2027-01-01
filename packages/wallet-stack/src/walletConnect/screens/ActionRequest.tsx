@@ -5,10 +5,17 @@ import { StyleSheet } from 'react-native'
 import InLineNotification, { NotificationVariant } from 'src/components/InLineNotification'
 import { useDispatch, useSelector } from 'src/redux/hooks'
 import { NETWORK_NAMES } from 'src/shared/conts'
+import SigningPreview from 'src/signing/SigningPreview'
+import { useSigningPreview } from 'src/signing/useSigningPreview'
 import { Spacing } from 'src/styles/styles'
 import Logger from 'src/utils/Logger'
+import { SerializableTransactionRequest } from 'src/viem/preparedTransactionSerialization'
 import { acceptRequest, denyRequest } from 'src/walletConnect/actions'
-import { chainAgnosticActions, getDisplayTextFromAction } from 'src/walletConnect/constants'
+import {
+  chainAgnosticActions,
+  getDisplayTextFromAction,
+  SupportedActions,
+} from 'src/walletConnect/constants'
 import ActionRequestPayload from 'src/walletConnect/screens/ActionRequestPayload'
 import DappsDisclaimer from 'src/walletConnect/screens/DappsDisclaimer'
 import EstimatedNetworkFee from 'src/walletConnect/screens/EstimatedNetworkFee'
@@ -48,6 +55,16 @@ function isSendCallsRequest(props: ActionRequestProps): props is SendCallsReques
   return isSendCallsMethod(props.method)
 }
 
+function getPreparedRequests(props: ActionRequestProps): SerializableTransactionRequest[] {
+  if (isTransactionRequest(props)) {
+    return props.preparedRequest.success ? [props.preparedRequest.data] : []
+  }
+  if (isSendCallsRequest(props)) {
+    return props.preparedRequest.success ? props.preparedRequest.data : []
+  }
+  return []
+}
+
 function ActionRequest(props: ActionRequestProps) {
   const { t } = useTranslation()
   const dispatch = useDispatch()
@@ -60,6 +77,15 @@ function ActionRequest(props: ActionRequestProps) {
   }, [sessions])
   const { url, dappName, dappImageUrl } = useDappMetadata(activeSession?.peer.metadata)
   const isDappListed = useIsDappListed(url)
+
+  const isTypedData =
+    method === SupportedActions.eth_signTypedData ||
+    method === SupportedActions.eth_signTypedData_v4
+  const preview = useSigningPreview({
+    sessionNetworkId: walletConnectChainIdToNetworkId[request.params.chainId],
+    transactions: getPreparedRequests(props),
+    typedData: isTypedData ? request.params.request.params[1] : undefined,
+  })
 
   if (!activeSession) {
     // should never happen
@@ -165,6 +191,8 @@ function ActionRequest(props: ActionRequestProps) {
     )
   }
 
+  const isPermit = isTypedData && preview.grants.some(({ isRevoke }) => !isRevoke)
+
   return (
     <RequestContent
       type="confirm"
@@ -175,21 +203,13 @@ function ActionRequest(props: ActionRequestProps) {
       }}
       dappName={dappName}
       dappImageUrl={dappImageUrl}
-      title={title}
-      description={description}
+      // The default text says that the dapp only verifies the wallet, which is wrong for permits
+      title={isPermit ? t('signingPreview.permitTitle') : title}
+      description={isPermit ? t('signingPreview.permitDescription', { dappName }) : description}
+      buttonLoading={preview.isLoading}
       testId="WalletConnectActionRequest"
     >
-      <ActionRequestPayload
-        session={activeSession}
-        request={request}
-        method={method}
-        preparedRequest={
-          (isTransactionRequest(props) || isSendCallsRequest(props)) &&
-          props.preparedRequest.success
-            ? props.preparedRequest.data
-            : undefined
-        }
-      />
+      <SigningPreview preview={preview} />
       {(isTransactionRequest(props) || isSendCallsRequest(props)) &&
         props.preparedRequest.success && (
           <EstimatedNetworkFee
@@ -202,6 +222,17 @@ function ActionRequest(props: ActionRequestProps) {
             }
           />
         )}
+      <ActionRequestPayload
+        session={activeSession}
+        request={request}
+        method={method}
+        preparedRequest={
+          (isTransactionRequest(props) || isSendCallsRequest(props)) &&
+          props.preparedRequest.success
+            ? props.preparedRequest.data
+            : undefined
+        }
+      />
       {isSendCallsRequest(props) &&
         props.preparedRequest.success &&
         props.preparedRequest.data.length > 1 &&

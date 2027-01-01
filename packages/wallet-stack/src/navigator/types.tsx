@@ -297,6 +297,7 @@ export type StackParamList = {
   [Screens.TabNavigator]:
     | { initialScreen?: Screens.TabHome | Screens.TabWallet | Screens.TabDiscover | string }
     | undefined
+  [Screens.TokenApprovals]: undefined
   [Screens.TokenDetails]: { tokenId: string }
   [Screens.TokenImport]: undefined
   [Screens.TransactionDetailsScreen]: {

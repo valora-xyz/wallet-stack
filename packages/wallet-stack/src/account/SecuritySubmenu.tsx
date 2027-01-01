@@ -219,6 +219,11 @@ const SecuritySubmenu = ({ route, navigation }: Props) => {
     }
   }
 
+  const goToTokenApprovals = () => {
+    AppAnalytics.track(SettingsEvents.settings_token_approvals)
+    navigate(Screens.TokenApprovals)
+  }
+
   const confirmAccountRemoval = () => {
     AppAnalytics.track(SettingsEvents.completed_account_removal)
     dispatch(clearStoredAccount(account ?? ''))
@@ -310,6 +315,12 @@ const SecuritySubmenu = ({ route, navigation }: Props) => {
           showChevron
         />
         {getKeylessBackupItem()}
+        <SettingsItemTextValue
+          title={t('tokenApprovals.title')}
+          onPress={goToTokenApprovals}
+          testID="TokenApprovals"
+          showChevron
+        />
         <SettingsItemTextValue
           title={t('changePin')}
           onPress={goToChangePin}

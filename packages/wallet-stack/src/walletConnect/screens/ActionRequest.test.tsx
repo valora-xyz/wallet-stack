@@ -1,6 +1,6 @@
 import Clipboard from '@react-native-clipboard/clipboard'
 import { WalletKitTypes } from '@reown/walletkit'
-import { fireEvent, render, within } from '@testing-library/react-native'
+import { fireEvent, render, waitFor, within } from '@testing-library/react-native'
 import { SessionTypes } from '@walletconnect/types'
 import { getSdkError } from '@walletconnect/utils'
 import * as React from 'react'
@@ -11,10 +11,19 @@ import {
   acceptRequest as acceptRequestV2,
   denyRequest as denyRequestV2,
 } from 'src/walletConnect/actions'
+import { simulateAssetChanges } from 'src/signing/simulateAssetChanges'
+import Colors from 'src/styles/colors'
+import { publicClient } from 'src/viem'
 import { SupportedActions } from 'src/walletConnect/constants'
-import ActionRequest from 'src/walletConnect/screens/ActionRequest'
+import ActionRequest, { ActionRequestProps } from 'src/walletConnect/screens/ActionRequest'
 import { createMockStore } from 'test/utils'
-import { mockAccount, mockAccount2 } from 'test/values'
+import { mockAccount, mockAccount2, mockCusdAddress, mockCusdTokenId } from 'test/values'
+import { Address, encodeFunctionData, erc20Abi, Hex, maxUint256 } from 'viem'
+
+jest.mock('src/signing/simulateAssetChanges')
+jest.mock('src/viem', () => ({
+  publicClient: { celo: { getCode: jest.fn() }, ethereum: { getCode: jest.fn() } },
+}))
 
 describe('ActionRequest with WalletConnect V2', () => {
   const v2Session: SessionTypes.Struct = {
@@ -156,6 +165,10 @@ describe('ActionRequest with WalletConnect V2', () => {
 
     beforeEach(() => {
       store.clearActions()
+      jest
+        .mocked(simulateAssetChanges)
+        .mockResolvedValue({ status: 'success', changes: [], grants: [] })
+      jest.mocked(publicClient.celo.getCode).mockResolvedValue('0x6080')
     })
 
     it('should display a dismiss-only bottom sheet if the user has insufficient gas funds', () => {
@@ -216,7 +229,7 @@ describe('ActionRequest with WalletConnect V2', () => {
       ])
     })
 
-    it('should accept the request with the prepared transaction', () => {
+    it('should accept the request with the prepared transaction', async () => {
       const { getByText, getByTestId } = render(
         <Provider store={store}>
           <ActionRequest
@@ -243,8 +256,118 @@ describe('ActionRequest with WalletConnect V2', () => {
       expect(fee.getByText('0.0007 CELO')).toBeTruthy() // gas * (_baseFeePerGas + maxPriorityFeePerGas)
       expect(fee.getByText('₱0.0047')).toBeTruthy()
 
+      await waitFor(() => expect(getByText('signingPreview.noChanges')).toBeTruthy())
       fireEvent.press(getByText('walletConnectRequest.sendTransactionAction'))
       expect(store.getActions()).toEqual([acceptRequestV2(sendTransactionActionableRequest)])
+    })
+
+    function renderTransaction(data?: Hex) {
+      const props = {
+        ...sendTransactionActionableRequest,
+        preparedRequest: {
+          success: true,
+          data: {
+            ...preparedTransactionSuccess.data,
+            ...(data && { to: mockCusdAddress as Address, data }),
+          },
+        },
+      } as ActionRequestProps
+      return render(
+        <Provider store={store}>
+          <ActionRequest {...props} />
+        </Provider>
+      )
+    }
+
+    it('shows what enters and leaves the wallet, and does not trust names of unknown tokens', async () => {
+      const unknownToken = '0x00000000000000000000000000000000000000cc'
+      jest.mocked(simulateAssetChanges).mockResolvedValue({
+        status: 'success',
+        grants: [],
+        changes: [
+          {
+            type: 'token',
+            id: mockCusdTokenId,
+            address: mockCusdAddress as Address,
+            amount: BigInt('-2500000000000000000'),
+          },
+          {
+            type: 'token',
+            id: `celo-alfajores:${unknownToken}`,
+            address: unknownToken,
+            amount: BigInt(1),
+          },
+        ],
+      })
+      const { findByTestId, getByTestId } = renderTransaction()
+
+      expect(await findByTestId('SigningPreview/Send')).toHaveTextContent(/"tokenAmount":"2.50"/)
+      expect(getByTestId('SigningPreview/Send')).toHaveTextContent(/₱3.33/)
+      expect(getByTestId('SigningPreview/Receive')).toHaveTextContent(/unknownToken/)
+      expect(
+        within(getByTestId('SigningPreview/Receive')).getByText(/unknownToken/)
+      ).not.toHaveStyle({
+        color: Colors.successPrimary,
+      })
+    })
+
+    it('warns about access that is given inside of another call', async () => {
+      jest.mocked(simulateAssetChanges).mockResolvedValue({
+        status: 'success',
+        changes: [],
+        grants: [
+          {
+            type: 'token',
+            contract: mockCusdAddress as Address,
+            spender: mockAccount2 as Address,
+            amount: maxUint256,
+            isRevoke: false,
+          },
+        ],
+      })
+      const { findByTestId, queryByText } = renderTransaction()
+      expect(await findByTestId('SigningPreview/unlimitedWarning')).toBeTruthy()
+      expect(queryByText('signingPreview.noChanges')).toBeFalsy()
+    })
+
+    it('does not let the user confirm before the preview is ready', () => {
+      jest.mocked(simulateAssetChanges).mockReturnValue(new Promise(() => undefined))
+      const { getByTestId } = renderTransaction()
+
+      expect(getByTestId('SigningPreview/Loading')).toBeTruthy()
+      expect(getByTestId('WalletConnectActionRequest/Allow')).toBeDisabled()
+    })
+
+    it.each([
+      ['reverted', 'SigningPreview/revertWarning'],
+      ['unavailable', 'SigningPreview/unavailableWarning'],
+    ])('warns but lets the user continue when the simulation is %s', async (outcome, testID) => {
+      if (outcome === 'reverted') {
+        jest.mocked(simulateAssetChanges).mockResolvedValue({ status: 'reverted' })
+      } else {
+        jest.mocked(simulateAssetChanges).mockRejectedValue(new Error('method not found'))
+      }
+      const { findByTestId, getByTestId } = renderTransaction()
+
+      expect(await findByTestId(testID)).toBeTruthy()
+      expect(getByTestId('WalletConnectActionRequest/Allow')).toBeEnabled()
+    })
+
+    it('warns about unlimited access for a personal wallet', async () => {
+      jest.mocked(publicClient.celo.getCode).mockResolvedValue(undefined)
+      const { findByTestId, getByTestId } = renderTransaction(
+        encodeFunctionData({
+          abi: erc20Abi,
+          functionName: 'approve',
+          args: [mockAccount2 as Address, maxUint256],
+        })
+      )
+
+      expect(await findByTestId('SigningPreview/personalWalletWarning')).toBeTruthy()
+      expect(getByTestId('SigningPreview/unlimitedWarning')).toBeTruthy()
+      expect(getByTestId('SigningPreview/Approvals')).toHaveTextContent(
+        /grantUnlimited.*"asset":"cUSD"/
+      )
     })
   })
 
@@ -373,6 +496,88 @@ describe('ActionRequest with WalletConnect V2', () => {
       expect(store.getActions()).toEqual([
         denyRequestV2(signMessageRequest, getSdkError('USER_REJECTED')),
       ])
+    })
+  })
+
+  describe('messages that can move assets', () => {
+    const store = createMockStore({ walletConnect: { sessions: [v2Session] } })
+
+    function renderMessage(method: any, params: string[]) {
+      const request = {
+        ...signMessageRequest,
+        params: { ...signMessageRequest.params, request: { method, params } },
+      }
+      return render(
+        <Provider store={store}>
+          <ActionRequest
+            version={2}
+            method={method}
+            request={request}
+            supportedChains={supportedChains}
+          />
+        </Provider>
+      )
+    }
+
+    beforeEach(() => {
+      jest.mocked(publicClient.celo.getCode).mockResolvedValue('0x6080')
+    })
+
+    it('shows the message for eth_sign', () => {
+      const { getByTestId } = renderMessage(SupportedActions.eth_sign, [
+        mockAccount,
+        '0x4d65737361676520746f207369676e',
+      ])
+      expect(getByTestId('WalletConnectRequest/ActionRequestPayload/Value')).toHaveTextContent(
+        'Message to sign'
+      )
+    })
+
+    it('shows the raw value for eth_sign when it is not text', () => {
+      const hash = `0x${'ff'.repeat(32)}`
+      const { getByTestId } = renderMessage(SupportedActions.eth_sign, [mockAccount, hash])
+      expect(getByTestId('WalletConnectRequest/ActionRequestPayload/Value')).toHaveTextContent(hash)
+    })
+
+    it('shows hidden characters in messages', () => {
+      const { getByTestId } = renderMessage(SupportedActions.personal_sign, ['a\u202Eb', ''])
+      expect(getByTestId('WalletConnectRequest/ActionRequestPayload/Value')).toHaveTextContent(
+        'a\\u202eb'
+      )
+    })
+
+    it('explains permits instead of calling them a wallet verification', async () => {
+      const { getByText, queryByText, getByTestId } = renderMessage(
+        SupportedActions.eth_signTypedData_v4,
+        [
+          mockAccount,
+          JSON.stringify({
+            // Ethereum Sepolia, the session is on Celo Alfajores
+            domain: { chainId: 11155111, verifyingContract: mockCusdAddress },
+            primaryType: 'Permit',
+            types: {
+              Permit: [
+                { name: 'spender', type: 'address' },
+                { name: 'value', type: 'uint256' },
+              ],
+            },
+            message: { spender: mockAccount2, value: maxUint256.toString() },
+          }),
+        ]
+      )
+      expect(getByText('signingPreview.permitTitle')).toBeTruthy()
+      expect(queryByText('walletConnectRequest.signPayloadTitle')).toBeFalsy()
+      expect(getByTestId('SigningPreview/unlimitedWarning')).toBeTruthy()
+      expect(getByTestId('SigningPreview/otherNetworkWarning')).toBeTruthy()
+      await waitFor(() => expect(getByTestId('WalletConnectActionRequest/Allow')).toBeEnabled())
+    })
+
+    it('warns about typed data that it cannot read', () => {
+      const { getByTestId } = renderMessage(SupportedActions.eth_signTypedData_v4, [
+        mockAccount,
+        JSON.stringify({ domain: {}, message: { contents: 'Hello' } }),
+      ])
+      expect(getByTestId('SigningPreview/unreadableWarning')).toBeTruthy()
     })
   })
 

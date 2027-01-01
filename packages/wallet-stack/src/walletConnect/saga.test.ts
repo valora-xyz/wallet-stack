@@ -1202,7 +1202,7 @@ describe('normalizeTransactions', () => {
       )
     ).toStrictEqual({
       data: '0xABC',
-      from: '0xTEST',
+      from: mockAccount,
       gas: BigInt(21000),
       nonce: 123,
     })
@@ -1216,7 +1216,7 @@ describe('normalizeTransactions', () => {
       )
     ).toStrictEqual({
       data: '0xABC',
-      from: '0xTEST',
+      from: mockAccount,
       nonce: 123,
     })
   })
@@ -1229,7 +1229,7 @@ describe('normalizeTransactions', () => {
       )
     ).toStrictEqual({
       data: '0xABC',
-      from: '0xTEST',
+      from: mockAccount,
       nonce: 123,
     })
   })
@@ -1242,7 +1242,7 @@ describe('normalizeTransactions', () => {
       )
     ).toStrictEqual({
       data: '0xABC',
-      from: '0xTEST',
+      from: mockAccount,
       gas: BigInt(21000),
       nonce: 123,
     })
@@ -1256,7 +1256,7 @@ describe('normalizeTransactions', () => {
       )
     ).toStrictEqual({
       data: '0xABC',
-      from: '0xTEST',
+      from: mockAccount,
       nonce: 25,
     })
   })
@@ -1269,7 +1269,7 @@ describe('normalizeTransactions', () => {
       )
     ).toStrictEqual({
       data: '0xABC',
-      from: '0xTEST',
+      from: mockAccount,
       nonce: 19,
     })
   })
@@ -1282,7 +1282,7 @@ describe('normalizeTransactions', () => {
       )
     ).toStrictEqual({
       data: '0xABC',
-      from: '0xTEST',
+      from: mockAccount,
       nonce: 19,
     })
   })
@@ -1295,7 +1295,7 @@ describe('normalizeTransactions', () => {
       )
     ).toStrictEqual({
       data: '0xABC',
-      from: '0xTEST',
+      from: mockAccount,
       nonce: 123,
     })
   })
@@ -1309,7 +1309,7 @@ describe('normalizeTransactions', () => {
         )
       ).toStrictEqual({
         data: '0xABC',
-        from: '0xTEST',
+        from: mockAccount,
         nonce: 123,
         [bigIntKey]: BigInt('0x19'),
       })
@@ -1323,7 +1323,7 @@ describe('normalizeTransactions', () => {
         )
       ).toStrictEqual({
         data: '0xABC',
-        from: '0xTEST',
+        from: mockAccount,
         nonce: 123,
         [bigIntKey]: BigInt(19),
       })
@@ -1337,7 +1337,7 @@ describe('normalizeTransactions', () => {
         )
       ).toStrictEqual({
         data: '0xABC',
-        from: '0xTEST',
+        from: mockAccount,
         nonce: 123,
         [bigIntKey]: BigInt(19),
       })
@@ -1357,12 +1357,12 @@ describe('normalizeTransactions', () => {
       .returns([
         {
           data: '0xABC',
-          from: '0xTEST',
+          from: mockAccount,
           nonce: 123,
         },
         {
           data: '0xABC',
-          from: '0xTEST',
+          from: mockAccount,
           nonce: 124,
         },
       ])
@@ -1382,12 +1382,12 @@ describe('normalizeTransactions', () => {
       .returns([
         {
           data: '0xABC',
-          from: '0xTEST',
+          from: mockAccount,
           nonce: 0,
         },
         {
           data: '0xABC',
-          from: '0xTEST',
+          from: mockAccount,
           nonce: 1,
         },
       ])

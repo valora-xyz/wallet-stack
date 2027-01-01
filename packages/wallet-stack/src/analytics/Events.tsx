@@ -77,6 +77,8 @@ export enum SettingsEvents {
   // to avoid tracking through omission
   settings_recovery_phrase = 'settings_recovery_phrase',
   settings_private_key = 'settings_private_key',
+  settings_token_approvals = 'settings_token_approvals',
+  settings_token_approval_revoke = 'settings_token_approval_revoke',
   settings_haptic_feedback = 'settings_haptic_feedback',
   settings_analytics = 'settings_analytics',
 

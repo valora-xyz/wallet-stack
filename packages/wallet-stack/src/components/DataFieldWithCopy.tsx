@@ -17,9 +17,19 @@ interface Props {
   testID: string
   onCopy?: () => void
   style?: StyleProp<ViewStyle>
+  // Show the whole value instead of cutting it after one line
+  multiline?: boolean
 }
 
-function DataFieldWithCopy({ label, value, copySuccessMessage, testID, onCopy, style }: Props) {
+function DataFieldWithCopy({
+  label,
+  value,
+  copySuccessMessage,
+  testID,
+  onCopy,
+  style,
+  multiline = false,
+}: Props) {
   const handleCopy = () => {
     onCopy?.()
 
@@ -35,8 +45,8 @@ function DataFieldWithCopy({ label, value, copySuccessMessage, testID, onCopy, s
       <View style={styles.transactionDataContainer}>
         <Text
           testID={`${testID}/Value`}
-          style={styles.transactionData}
-          numberOfLines={1}
+          style={multiline ? styles.transactionData : [styles.transactionData, styles.singleLine]}
+          numberOfLines={multiline ? undefined : 1}
           ellipsizeMode="tail"
         >
           {value}
@@ -53,6 +63,7 @@ const styles = StyleSheet.create({
   container: {
     padding: Spacing.Regular16,
     backgroundColor: Colors.backgroundSecondary,
+    borderRadius: Spacing.Regular16,
     marginTop: Spacing.Smallest8,
     marginBottom: Spacing.Large32,
   },
@@ -69,6 +80,11 @@ const styles = StyleSheet.create({
   transactionData: {
     ...typeScale.bodyMedium,
     flex: 1,
+  },
+  // Raw data that few users can read, so it must not stand out
+  singleLine: {
+    ...typeScale.bodySmall,
+    color: Colors.contentSecondary,
   },
 })
 

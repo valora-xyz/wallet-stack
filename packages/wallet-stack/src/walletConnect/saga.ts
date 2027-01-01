@@ -453,9 +453,9 @@ export function* normalizeTransactions(rawTxs: any[], network: Network) {
       value: convertToBigInt(rawTx.value),
     }
 
-    if (!tx.from) {
-      tx.from = walletAddress as Address
-    }
+    // Always use our address. We sign with our key whatever the dapp sends, so another address would
+    // only make the gas estimate and the preview wrong.
+    tx.from = walletAddress as Address
 
     // Handle `gasLimit` as a misnomer for `gas`, it usually comes through in hex format
     if ('gasLimit' in tx && tx.gas === undefined) {
